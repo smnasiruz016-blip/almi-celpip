@@ -20,7 +20,8 @@ const SUBMIT_BTN =
 const FIELD =
   "w-full rounded-lg border border-almi-bg-peach bg-almi-bg px-3 py-2 text-sm text-almi-ink";
 
-/** RR-418 · a full test's timer reached zero: the open Listening/Reading part submits what has been answered so far */
+/** RR-418 · a full test's timer reached zero: the open Listening/Reading part submits what has been answered so far.
+ *  RR-452 · the mock's section clock fires the same event: Listening/Reading submit their answers, Writing submits its text. */
 function useTimeUp(onTimeUp: () => void) {
   const ref = useRef(onTimeUp);
   ref.current = onTimeUp;
@@ -434,6 +435,8 @@ function ReadingComposer({
 function WritingComposer({ attemptId, prompt, payload }: { attemptId: string; prompt: string; payload: unknown }) {
   const { submit, submitting, error } = useSubmit(attemptId);
   const [text, setText] = useState("");
+  // RR-452: the mock's Writing clock reached zero: what has been written is submitted (an empty box is left unscored)
+  useTimeUp(() => { if (!submitting && text.trim()) void submit({ text }); });
   const p = payload as {
     // Email
     situation?: string;

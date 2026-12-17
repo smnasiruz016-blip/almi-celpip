@@ -1,4 +1,4 @@
-// Full mock start page. CELPIP-General runs all four skills in test order
+// Timed mock start page (RR-452: each skill has its own countdown). CELPIP-General runs all four skills in test order
 // (Listening → Reading → Writing → Speaking); CELPIP-General LS runs only
 // Listening → Speaking. Each skill is scored independently on the CLB scale. The
 // mock includes AI tasks, so it needs a subscription and a chosen version.
@@ -9,6 +9,9 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPaidAccess } from "@/lib/billing/plans";
 import { startSession } from "@/lib/celpip/session";
+import { MOCK_SECTION_MINUTES } from "@/lib/celpip/mock-clock";
+
+const M = MOCK_SECTION_MINUTES;
 
 async function startMockAction() {
   "use server";
@@ -43,12 +46,24 @@ export default async function MockStartPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">AlmiCELPIP</p>
-      <h1 className="text-3xl font-semibold text-almi-ink">Full mock</h1>
+      <h1 className="text-3xl font-semibold text-almi-ink">Timed mock</h1>
       <p className="text-base text-almi-text">
-        A full-length practice run in CELPIP order, in one sitting. CELPIP-General covers all four
+        A timed practice run in CELPIP order, in one sitting: one practice item for every part. CELPIP-General covers all four
         skills — Listening, Reading, Writing (Email + Survey) and Speaking (8 tasks). CELPIP-General LS
         covers only Listening and Speaking. We run whichever version you chose in your account.
       </p>
+
+      {/* RR-452: each skill is a section with its own countdown (mock-clock.ts) */}
+      <div className="rounded-2xl border border-almi-coral/30 bg-almi-coral/10 p-5 text-sm text-almi-ink">
+        <p className="font-semibold">
+          Each skill counts down: Listening {M.LISTENING} min · Reading {M.READING} min · Writing {M.WRITING} min · Speaking {M.SPEAKING} min
+          (General {M.LISTENING + M.READING + M.WRITING + M.SPEAKING} min, LS {M.LISTENING + M.SPEAKING} min).
+        </p>
+        <p className="mt-1 text-almi-text">
+          At zero, what you have answered or written is submitted, Listening and Reading parts you did not reach are marked with no
+          answers, Writing and Speaking tasks you did not reach are left unscored, and the next skill starts. If you leave, the clock keeps running.
+        </p>
+      </div>
 
       <div className="rounded-2xl border border-almi-bg-peach bg-almi-paper p-5 text-sm text-almi-text">
         <p>
@@ -68,7 +83,7 @@ export default async function MockStartPage() {
         </div>
       ) : needsPaid ? (
         <div className="rounded-xl border border-almi-accent/40 bg-almi-accent/10 px-4 py-3 text-sm text-almi-ink">
-          The full mock includes AI feedback and is part of a subscription.{" "}
+          The timed mock includes AI feedback and is part of a subscription.{" "}
           <a href="/pricing" className="font-semibold underline">
             Unlock for $12/month
           </a>
@@ -95,7 +110,7 @@ export default async function MockStartPage() {
               type="submit"
               className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep"
             >
-              {inProgress ? "Start a new mock →" : "Begin full mock →"}
+              {inProgress ? "Start a new mock →" : "Begin timed mock →"}
             </button>
           </form>
         </div>

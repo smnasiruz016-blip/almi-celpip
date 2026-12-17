@@ -6,7 +6,8 @@
 
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getSessionView, advanceSession, fullTestPlanOf, fullTestSecondsLeft, finishFullTest } from "@/lib/celpip/session";
+import { getSessionView, advanceSession, fullTestPlanOf, fullTestSecondsLeft, finishFullTest, mockSectionSecondsLeft, expireMockSection } from "@/lib/celpip/session";
+import { SUBTEST_LABEL } from "@/lib/celpip/types";
 import { CELPIP_TASKS } from "@/lib/celpip/registry";
 import { CelpipComposer } from "@/components/celpip/composer-map";
 import { CelpipResult } from "@/components/celpip/CelpipResult";
@@ -31,6 +32,11 @@ export default async function SessionPage({
     await finishFullTest(sessionId, user.id);
     session = (await getSessionView(sessionId, user.id))!;
   }
+  // RR-452: the mock's section clock ran out (e.g. the page was closed): end that section and move on, on the server
+  if (mockSectionSecondsLeft(session) === 0) {
+    await expireMockSection(sessionId, user.id);
+    session = (await getSessionView(sessionId, user.id))!;
+  }
 
   if (session.status === "COMPLETED") {
     return <CelpipSessionResult session={session} attempts={session.attempts} />;
@@ -51,10 +57,22 @@ export default async function SessionPage({
     await finishFullTest(sessionId, u.id);
     redirect(`/practice/session/${sessionId}`);
   }
+  async function endSection() {
+    "use server";
+    const u = await requireUser();
+    await expireMockSection(sessionId, u.id);
+    redirect(`/practice/session/${sessionId}`);
+  }
+  const mockLeft = mockSectionSecondsLeft(session);
   const timer = full ? (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-almi-bg-peach bg-almi-paper px-4 py-2">
       <p className="text-sm font-semibold text-almi-ink">{full.title}</p>
       <FullTestTimer secondsLeft={fullTestSecondsLeft(session) ?? 0} finish={finish} />
+    </div>
+  ) : mockLeft !== null ? (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-almi-bg-peach bg-almi-paper px-4 py-2">
+      <p className="text-sm font-semibold text-almi-ink">{SUBTEST_LABEL[current.subTest]} section</p>
+      <FullTestTimer key={current.subTest} secondsLeft={mockLeft} finish={endSection} />
     </div>
   ) : null;
 

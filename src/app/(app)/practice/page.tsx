@@ -55,7 +55,7 @@ export default async function PracticePage() {
         </p>
         <h1 className="mt-1 text-3xl font-semibold text-almi-ink">Choose a task</h1>
         <p className="mt-2 max-w-2xl text-sm text-almi-text">
-          Listening and Reading are auto-marked and free to practise. Writing and Speaking are graded
+          Listening and Reading are auto-marked, and free to practise for 3 days from your first set. Writing and Speaking are graded
           with honest AI feedback against the four CELPIP criteria. Each skill is estimated on the
           Canadian Language Benchmark (CLB 1–12) — shown as a range, never a single number.
         </p>
@@ -103,7 +103,7 @@ export default async function PracticePage() {
           <div>
             <div className="flex items-center gap-2">
               <span aria-hidden className="text-xl">🏁</span>
-              <h2 className="text-lg font-semibold text-almi-ink">Full mock</h2>
+              <h2 className="text-lg font-semibold text-almi-ink">Timed mock</h2>
               <span className="rounded-full bg-almi-coral px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-almi-ink">
                 Pro
               </span>
@@ -113,7 +113,7 @@ export default async function PracticePage() {
               each. No fabricated overall.
             </p>
           </div>
-          <span className="text-sm font-semibold text-almi-coral-text">Start full mock →</span>
+          <span className="text-sm font-semibold text-almi-coral-text">Start timed mock →</span>
         </div>
       </Link>
 

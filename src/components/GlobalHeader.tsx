@@ -4,16 +4,11 @@
 
 import Link from "next/link";
 import { AlmiWorldBar } from "@/components/almiworld/AlmiWorldBar";
+import { HeaderAuthNav } from "./HeaderAuthNav";
 import { HeaderMobileMenu } from "./HeaderMobileMenu";
 
-// Product entry points into AlmiCELPIP's own practice product.
-export const PRODUCT_NAV = [
-  { label: "Practice", href: "/practice" },
-  { label: "Log in", href: "/login" },
-] as const;
-
-// Primary CTA → create an account and start practising.
-export const GET_STARTED_HREF = "/signup";
+// RR-452: the links depend on sign-in state (Log in vs Account), so they live in the client pieces HeaderAuthNav and
+// HeaderMobileMenu (lists in header-nav.ts). This shell stays a static server component, so the marketing pages stay static.
 
 export function GlobalHeader() {
   return (
@@ -31,24 +26,7 @@ export function GlobalHeader() {
 
         {/* Desktop: AlmiCELPIP's own actions (the family menus are in the AlmiWorld bar above). */}
         <div className="hidden flex-1 flex-col items-end gap-2 lg:flex">
-          <div className="flex items-center gap-x-4">
-            {PRODUCT_NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded-sm text-base font-semibold text-almi-ink hover:text-almi-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-almi-coral focus-visible:ring-offset-2 focus-visible:ring-offset-almi-bg"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <Link
-              href={GET_STARTED_HREF}
-              className="inline-flex min-h-[40px] items-center justify-center bg-almi-coral px-5 py-2 text-sm font-semibold text-almi-ink hover:bg-almi-coral-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-almi-coral/30"
-              style={{ borderRadius: 9999 }}
-            >
-              Try free for 48 hours
-            </Link>
-          </div>
+          <HeaderAuthNav />
         </div>
 
         <div className="lg:hidden">
