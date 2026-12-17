@@ -8,12 +8,12 @@ import { PricingCheckoutButton } from "./PricingCheckoutButton";
 export const metadata: Metadata = {
   title: "Pricing — try free for 48 hours, no card",
   description:
-    "AlmiCELPIP Pro — try free for 48 hours, no card. Then $12/month. Cancel anytime. Honest AI feedback on CELPIP Writing and Speaking, full-length practice, and per-skill estimates on the CLB 1–12 scale.",
+    "AlmiCELPIP Pro — try free for 48 hours, no card. Then $12/month. Cancel anytime. Honest AI feedback on CELPIP Writing and Speaking, full-length timed Listening and Reading tests, a timed mock, and per-skill estimates on the CLB 1–12 scale.",
 };
 
 const FEATURES = [
   "Honest AI feedback on CELPIP Writing and Speaking tasks",
-  "Full-length practice across all four skills",
+  "Full-length timed Listening and Reading tests, and a timed mock across all four skills",
   "Per-skill estimates on the CLB 1–12 scale, shown as ranges (never a fabricated overall)",
   "Adaptive practice that adjusts to your level",
   "Original material — never copied from CELPIP",
@@ -35,7 +35,7 @@ export default async function PricingPage({
         <div className="text-center">
           <h1 className="text-4xl font-semibold text-almi-ink">Try free for 48 hours, no card. Then $12/month.</h1>
           <p className="mt-3 text-base text-almi-text-muted">
-            One subscription. Honest AI feedback and full-length practice. Cancel anytime.
+            One subscription. Honest AI feedback, full-length Listening and Reading tests and a timed mock. Cancel anytime.
           </p>
         </div>
 

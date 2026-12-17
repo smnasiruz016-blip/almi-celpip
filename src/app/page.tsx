@@ -51,9 +51,9 @@ const PROMISES = [
 
 const PRICING_LINES = [
   "Honest AI feedback on Writing (Email + Survey) and all 8 Speaking tasks",
-  "Free, auto-marked Listening and Reading practice",
+  "Auto-marked Listening and Reading practice, free for 3 days from your first set",
   "A per-skill CLB estimate (1–12), shown as ranges, no fake composite",
-  "Full mock for CELPIP-General and CELPIP-General LS",
+  "A timed mock in test order for CELPIP-General and CELPIP-General LS (subscription)",
   "Original practice material — never copied from CELPIP",
   "Try free for 48 hours, no card. Then $12/month, cancel anytime",
 ] as const;
@@ -161,7 +161,7 @@ export default function Home() {
               </Link>
             </div>
             <p className="mt-4 text-sm text-almi-text-muted">
-              Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading free · Original material, never copied from CELPIP
+              Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP
             </p>
           </div>
           <ScoreMockup />
@@ -192,7 +192,7 @@ export default function Home() {
         <div className="mx-auto max-w-5xl">
           <h2 className="text-center text-3xl font-semibold text-almi-ink">The four CELPIP skills</h2>
           <p className="mx-auto mt-3 max-w-2xl text-center text-base text-almi-text-muted">
-            Listening and Reading are auto-marked and free to practise. Writing and Speaking are graded
+            Listening and Reading are auto-marked, and free to practise for 3 days from your first set. Writing and Speaking are graded
             with honest AI feedback against the four CELPIP criteria.
           </p>
           <ul className="mt-10 grid gap-4 md:grid-cols-2">
@@ -221,7 +221,7 @@ export default function Home() {
         <div className="mx-auto max-w-4xl">
           <h2 className="text-center text-3xl font-semibold text-almi-ink">Two versions, one place to prepare</h2>
           <p className="mx-auto mt-3 max-w-2xl text-center text-base text-almi-text-muted">
-            Choose which CELPIP you&apos;re taking and your full mock runs the matching skills.
+            Choose which CELPIP you&apos;re taking and your timed mock runs the matching skills.
           </p>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2">
             {VERSIONS.map((v) => (

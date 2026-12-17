@@ -159,8 +159,9 @@ const plans = read("src/lib/billing/plans.ts");
 const pricingPage = read("src/app/pricing/page.tsx");
 const checkoutRoute = read("src/app/api/billing/checkout/route.ts");
 const checkoutBtn = read("src/app/pricing/PricingCheckoutButton.tsx");
-const header = read("src/components/GlobalHeader.tsx");
-const mobile = read("src/components/HeaderMobileMenu.tsx");
+// RR-452: the header's links and CTA moved to header-nav.ts (sign-in aware), so the header is read together with it
+const header = read("src/components/GlobalHeader.tsx") + read("src/components/HeaderAuthNav.tsx") + read("src/components/header-nav.ts");
+const mobile = read("src/components/HeaderMobileMenu.tsx") + read("src/components/header-nav.ts");
 
 // THE FAMILY STANDARD, not my preferred wording. PR #8 set "Start 7-day free trial"
 // across every $12/month product and it is what merged main said at all eight sites.

@@ -11,6 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { CELPIP_TASKS, mockPlan } from "@/lib/celpip/registry";
 import { fractionToEstimate, type ClbEstimate } from "@/lib/celpip/scale";
 import { FULL_TEST_MINUTES, FULL_TEST_TAG } from "@/lib/factory/rr418/full-tests";
+import { chooseItem } from "@/lib/celpip/pick";
+import { nextSectionStep, sectionSecondsLeft } from "@/lib/celpip/mock-clock";
 
 const DIFFICULTIES: CelpipDifficulty[] = ["FOUNDATION", "CORE", "STRETCH"];
 const PRACTICE_SET_STEPS = 3;
@@ -31,24 +33,18 @@ function adaptDifficulty(current: CelpipDifficulty, fraction: number): CelpipDif
 export { FULL_TEST_TAG };
 const notFullTest = { topicTag: { not: FULL_TEST_TAG } };
 
+// RR-452: the learner's history decides first (an item never done comes before one already done), then the difficulty; see pick.ts
 async function pickItemId(
+  userId: string,
   taskType: CelpipTaskType,
   difficulty: CelpipDifficulty,
   excludeIds: string[] = [],
 ): Promise<string | null> {
-  const notIn = excludeIds.length ? { id: { notIn: excludeIds } } : {};
-  let pool = await prisma.celpipItem.findMany({
-    where: { taskType, active: true, difficulty, ...notIn, ...notFullTest },
-    select: { id: true },
-  });
-  if (pool.length === 0) {
-    pool = await prisma.celpipItem.findMany({ where: { taskType, active: true, ...notIn, ...notFullTest }, select: { id: true } });
-  }
-  if (pool.length === 0) {
-    pool = await prisma.celpipItem.findMany({ where: { taskType, active: true, ...notFullTest }, select: { id: true } });
-  }
-  if (pool.length === 0) return null;
-  return pool[Math.floor(Math.random() * pool.length)].id;
+  const [items, done] = await Promise.all([
+    prisma.celpipItem.findMany({ where: { taskType, active: true, ...notFullTest }, select: { id: true, difficulty: true } }),
+    prisma.celpipAttempt.findMany({ where: { userId, taskType }, select: { itemId: true }, distinct: ["itemId"] }),
+  ]);
+  return chooseItem(items, { difficulty, exclude: new Set(excludeIds), seen: new Set(done.map((d) => d.itemId)) });
 }
 
 async function pickPracticeStart(userId: string, taskType: CelpipTaskType): Promise<CelpipDifficulty> {
@@ -74,7 +70,7 @@ async function createStepAttempt(params: {
   excludeIds?: string[];
   itemId?: string; // RR-418: a full test's next part is fixed, never picked
 }): Promise<boolean> {
-  const itemId = params.itemId ?? (await pickItemId(params.taskType, params.difficulty, params.excludeIds ?? []));
+  const itemId = params.itemId ?? (await pickItemId(params.userId, params.taskType, params.difficulty, params.excludeIds ?? []));
   if (!itemId) return false;
   await prisma.celpipAttempt.create({
     data: {
@@ -290,6 +286,59 @@ export async function finishFullTest(sessionId: string, userId: string, current?
     });
   }
   await prisma.celpipSession.update({ where: { id: sessionId }, data: { status: "COMPLETED", completedAt: new Date(), currentStep: full.itemIds.length - 1 } });
+}
+
+// ───────────────────────── RR-452 · the mock's section clock ─────────────────────────
+type MockView = { mode: string; status: string; plan: unknown; version: CelpipVersion | null; currentStep: number; attempts: { subTest: CelpipSubTest; startedAt: Date; sessionStep: number | null }[] };
+
+const mockSkills = (s: { plan: unknown; version: CelpipVersion | null }): CelpipSubTest[] =>
+  ((s.plan as CelpipTaskType[] | null) ?? mockPlan(s.version ?? "GENERAL")).map((t) => CELPIP_TASKS[t].subTest);
+
+/** seconds left on the clock of the mock section in progress (null for anything that is not a running mock) */
+export function mockSectionSecondsLeft(session: MockView, now = Date.now()): number | null {
+  if (session.mode !== "MOCK" || session.status === "COMPLETED") return null;
+  const skill = mockSkills(session)[session.currentStep];
+  return skill ? sectionSecondsLeft(session.attempts, skill, now) : null;
+}
+
+/** the section's time is up: its Listening/Reading parts not done are marked with no answers (no AI), its Writing/Speaking tasks not
+ *  done stay unscored, and the mock moves to the first step of the next skill (or ends). Does nothing while the clock still runs. */
+export async function expireMockSection(sessionId: string, userId: string, now = Date.now()): Promise<void> {
+  const { CELPIP_HANDLERS } = await import("@/lib/celpip/registry");
+  const session = await prisma.celpipSession.findFirst({ where: { id: sessionId, userId }, include: { attempts: { include: { item: true } } } });
+  if (!session || session.mode !== "MOCK" || session.status === "COMPLETED") return;
+  if (mockSectionSecondsLeft(session, now) !== 0) return;
+  const skills = mockSkills(session);
+  const plan = (session.plan as CelpipTaskType[] | null) ?? mockPlan(session.version ?? "GENERAL");
+  const skill = skills[session.currentStep];
+  const next = nextSectionStep(skills, session.currentStep);
+  if (skill === "LISTENING" || skill === "READING") {
+    const used = session.attempts.map((a) => a.itemId);
+    for (let step = 0; step < next; step++) {
+      if (skills[step] !== skill) continue;
+      let a: { id: string; status: string; taskType: CelpipTaskType; item: { payload: unknown } } | undefined = session.attempts.find((x) => x.sessionStep === step);
+      if (!a) {
+        const itemId = await pickItemId(userId, plan[step], "CORE", used);
+        const item = itemId ? await prisma.celpipItem.findUnique({ where: { id: itemId } }) : null;
+        if (!item) continue;
+        used.push(item.id);
+        a = await prisma.celpipAttempt.create({ data: { userId, itemId: item.id, subTest: item.subTest, taskType: item.taskType, status: "IN_PROGRESS", sessionId, sessionStep: step }, include: { item: true } });
+      }
+      if (a.status === "SCORED") continue;
+      const response = { answers: {} };
+      const run = await CELPIP_HANDLERS[a.taskType].run({ payload: a.item.payload, response, userId });
+      await prisma.celpipAttempt.update({
+        where: { id: a.id },
+        data: { status: "SCORED", response: response as Prisma.InputJsonValue, pointsEarned: run.pointsEarned, pointsMax: run.pointsMax, clbEstimate: fractionToEstimate(run.fraction) as unknown as Prisma.InputJsonValue, submittedAt: new Date() },
+      });
+    }
+  }
+  if (next >= plan.length) {
+    await prisma.celpipSession.update({ where: { id: sessionId }, data: { status: "COMPLETED", completedAt: new Date() } });
+    return;
+  }
+  const ok = await createStepAttempt({ userId, sessionId, step: next, taskType: plan[next], difficulty: "CORE", excludeIds: session.attempts.map((a) => a.itemId) });
+  await prisma.celpipSession.update({ where: { id: sessionId }, data: { currentStep: next, ...(ok ? {} : { status: "COMPLETED", completedAt: new Date() }) } });
 }
 
 /** Aggregate independent per-skill CLB estimates from a session's scored
