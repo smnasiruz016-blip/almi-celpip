@@ -4,3 +4,6 @@ src/content/factory/rr418/*.json -text
 scripts/factory/fixtures/rr418/*.json -text
 scripts/seed/rr418-overrides.ts -text
 public/audio/rr418/*.mp3 binary
+
+# RR-454: verify-factory byte-compares this file with a fresh import, so it must stay LF on a Windows checkout too (it is stored LF)
+src/content/factory/celpip-model-answers.json -text
