@@ -1,7 +1,10 @@
 "use client";
 // RR-418 · the full test's countdown (the official window). At zero it tells the open part to submit what has been answered
 // (event "celpip:time-up"), then ends the test on the server: every part not reached is marked with no answers.
+// RR-457 · the time left is read from a fixed deadline on every tick and whenever the tab is shown again, so a tab that sat
+// in the background shows the true time and ends the section at zero (a per-tick tally fell 10 minutes behind live).
 import { useEffect, useRef, useState } from "react";
+import { deadlineFrom, nowMs, secondsUntil } from "@/lib/celpip/countdown";
 
 export const TIME_UP_EVENT = "celpip:time-up";
 
@@ -9,9 +12,17 @@ export function FullTestTimer({ secondsLeft, finish }: { secondsLeft: number; fi
   const [left, setLeft] = useState(secondsLeft);
   const fired = useRef(false);
   useEffect(() => {
-    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
-  }, []);
+    const deadline = deadlineFrom(secondsLeft, nowMs());
+    const sync = () => setLeft(secondsUntil(deadline, nowMs()));
+    const t = setInterval(sync, 1000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [secondsLeft]);
   useEffect(() => {
     if (left > 0 || fired.current) return;
     fired.current = true;
