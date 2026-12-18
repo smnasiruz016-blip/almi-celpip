@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { loadListeningAudio } from "@/lib/celpip/listening-audio";
+import { deadlineFrom, nowMs, secondsUntil } from "@/lib/celpip/countdown";
 import type { CelpipTaskType } from "@prisma/client";
 
 const SUBMIT_BTN =
@@ -494,13 +495,25 @@ function WritingComposer({ attemptId, prompt, payload }: { attemptId: string; pr
 }
 
 // ---- RR-418 · a countdown that calls onDone once at zero ----
+// RR-457 · read from a deadline fixed when it starts running, never a per-tick tally (hidden tabs slow timers down).
 function useCountdown(seconds: number, running: boolean, onDone: () => void) {
   const [left, setLeft] = useState(seconds);
   const done = useRef(false);
+  const leftRef = useRef(seconds); // what was left when it last paused, so a restart resumes from there
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
+    const deadline = deadlineFrom(leftRef.current, nowMs());
+    const sync = () => {
+      const v = secondsUntil(deadline, nowMs());
+      leftRef.current = v;
+      setLeft(v);
+    };
+    const t = setInterval(sync, 1000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [running]);
   useEffect(() => {
     if (running && left === 0 && !done.current) { done.current = true; onDone(); }
