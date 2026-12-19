@@ -5,6 +5,8 @@ import { SUBTEST_LABEL, VERSION_LABEL } from "@/lib/celpip/types";
 import type { CelpipSubTest, CelpipVersion } from "@prisma/client";
 import { TestimonialsSection } from "@/components/reviews/TestimonialsSection";
 import { AuthAwareLink } from "@/components/AuthAwareLink";
+import { BankCounts } from "@/components/celpip/BankCounts";
+import { getBankCounts } from "@/lib/celpip/bank-counts-server";
 
 // Re-render hourly so newly approved testimonials appear without a redeploy.
 export const revalidate = 3600;
@@ -131,7 +133,9 @@ function ScoreMockup() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  // RR-475: counted from the database (cached for an hour); null when the database is unreachable → no counts shown
+  const counts = await getBankCounts();
   return (
     <div className="flex flex-1 flex-col bg-almi-bg text-almi-text">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
@@ -190,6 +194,11 @@ export default function Home() {
             feedback, original material, and a clear read on what to work on next — then confirm the CLB
             you need with IRCC.
           </p>
+          <p className="mt-4 text-sm text-almi-text">
+            <Link href="/scores" className="font-semibold text-almi-coral-text hover:underline">
+              See the 0–12 scale and exactly how AlmiCELPIP scores →
+            </Link>
+          </p>
         </div>
       </section>
 
@@ -219,6 +228,14 @@ export default function Home() {
               );
             })}
           </ul>
+          <div className="mt-6">
+            <BankCounts counts={counts} />
+          </div>
+          <p className="mt-4 text-center text-sm text-almi-text">
+            <Link href="/lessons" className="font-semibold text-almi-coral-text hover:underline">
+              Every task on one screen: structure, timing and common mistakes →
+            </Link>
+          </p>
         </div>
       </section>
 

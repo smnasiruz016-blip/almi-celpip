@@ -10,6 +10,8 @@ import { CELPIP_TASKS } from "@/lib/celpip/registry";
 import type { TaskDef } from "@/lib/celpip/registry";
 import { SUBTEST_LABEL } from "@/lib/celpip/types";
 import type { CelpipSubTest } from "@prisma/client";
+import { BankCounts } from "@/components/celpip/BankCounts";
+import { getBankCounts } from "@/lib/celpip/bank-counts-server";
 
 const SUBTEST_ORDER: CelpipSubTest[] = ["LISTENING", "READING", "WRITING", "SPEAKING"];
 
@@ -46,6 +48,7 @@ function TaskCard({ def }: { def: TaskDef }) {
 export default async function PracticePage() {
   const user = await requireUser();
   const tasks = Object.values(CELPIP_TASKS);
+  const counts = await getBankCounts();
 
   return (
     <div className="space-y-8">
@@ -63,6 +66,9 @@ export default async function PracticePage() {
       </header>
 
       <FreeTimeBanner user={user} />
+
+      {/* RR-475: counted from the database, cached for an hour; nothing when the database is unreachable */}
+      <BankCounts counts={counts} />
 
       {SUBTEST_ORDER.map((subTest) => {
         const group = tasks.filter((t) => t.subTest === subTest);
