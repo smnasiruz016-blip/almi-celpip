@@ -40,8 +40,9 @@ export function CelpipSessionResult({
           <p className="mt-1 text-sm text-almi-text-muted">{VERSION_LABEL[session.version]}</p>
         )}
         <p className="mt-2 text-sm text-almi-text">
-          Each skill is estimated on its own CLB scale (1–12). CELPIP reports a separate level per
-          skill — there is no overall score, so we don&apos;t invent one.
+          Each skill gets its own estimated CELPIP level on the 0–12 scale, with its CLB beside it.
+          CELPIP reports a separate level per skill — there is no overall score, so we don&apos;t invent one.
+          Paragon publishes no raw-score table, so these are AlmiCELPIP estimates.
         </p>
       </header>
 

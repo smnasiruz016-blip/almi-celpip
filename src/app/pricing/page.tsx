@@ -8,13 +8,13 @@ import { PricingCheckoutButton } from "./PricingCheckoutButton";
 export const metadata: Metadata = {
   title: "Pricing — try free for 48 hours, no card",
   description:
-    "AlmiCELPIP Pro — try free for 48 hours, no card. Then $12/month. Cancel anytime. Honest AI feedback on CELPIP Writing and Speaking, full-length timed Listening and Reading tests, a timed mock, and per-skill estimates on the CLB 1–12 scale.",
+    "AlmiCELPIP Pro — try free for 48 hours, no card. Then $12/month. Cancel anytime. Honest AI feedback on CELPIP Writing and Speaking, full-length timed Listening and Reading tests, a timed mock, and per-skill estimates on the CELPIP 0–12 scale with the CLB beside each.",
 };
 
 const FEATURES = [
   "Honest AI feedback on CELPIP Writing and Speaking tasks",
   "Full-length timed Listening and Reading tests, and a timed mock across all four skills",
-  "Per-skill estimates on the CLB 1–12 scale, shown as ranges (never a fabricated overall)",
+  "Per-skill estimates on the CELPIP 0–12 scale with the CLB beside each, shown as ranges (never a fabricated overall)",
   "Adaptive practice that adjusts to your level",
   "Original material — never copied from CELPIP",
   "Cancel anytime from your account",

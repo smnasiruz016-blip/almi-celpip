@@ -4,6 +4,9 @@ import { CELPIP_TASKS } from "@/lib/celpip/registry";
 import { SUBTEST_LABEL, VERSION_LABEL } from "@/lib/celpip/types";
 import type { CelpipSubTest, CelpipVersion } from "@prisma/client";
 import { TestimonialsSection } from "@/components/reviews/TestimonialsSection";
+import { AuthAwareLink } from "@/components/AuthAwareLink";
+import { BankCounts } from "@/components/celpip/BankCounts";
+import { getBankCounts } from "@/lib/celpip/bank-counts-server";
 
 // Re-render hourly so newly approved testimonials appear without a redeploy.
 export const revalidate = 3600;
@@ -15,7 +18,7 @@ export const metadata: Metadata = {
     absolute: "CELPIP Practice Test — Honest Per-Skill CLB | AlmiCELPIP",
   },
   description:
-    "CELPIP practice — Listening, Reading, Writing and Speaking — with honest per-skill CLB estimates (CLB 1–12) shown as ranges, never inflated. General and General LS.",
+    "CELPIP practice — Listening, Reading, Writing and Speaking — with honest per-skill estimates on the CELPIP 0–12 scale, the CLB beside each, shown as ranges and never inflated. General and General LS.",
   openGraph: {
     title: "AlmiCELPIP — honest CELPIP practice on the CLB scale",
     description:
@@ -52,7 +55,7 @@ const PROMISES = [
 const PRICING_LINES = [
   "Honest AI feedback on Writing (Email + Survey) and all 8 Speaking tasks",
   "Auto-marked Listening and Reading practice, free for 3 days from your first set",
-  "A per-skill CLB estimate (1–12), shown as ranges, no fake composite",
+  "A per-skill estimate on the CELPIP 0–12 scale with its CLB, shown as ranges, no fake composite",
   "A timed mock in test order for CELPIP-General and CELPIP-General LS (subscription)",
   "Original practice material — never copied from CELPIP",
   "Try free for 48 hours, no card. Then $12/month, cancel anytime",
@@ -61,7 +64,7 @@ const PRICING_LINES = [
 const FAQ = [
   {
     q: "How is CELPIP scored?",
-    a: "Each of the four skills (Listening, Reading, Writing, Speaking) gets its own CELPIP level, which maps one-to-one to the Canadian Language Benchmark (CLB 1–12). There is no overall or composite score. AlmiCELPIP estimates each skill from your practice and shows it as a CLB range with the most-likely level.",
+    a: "Each of the four skills (Listening, Reading, Writing, Speaking) gets its own CELPIP level on a 0–12 scale. Levels 3–12 equal CLB 3–12, level 2 equals CLB 1–2, and levels 1 and 0 mean there was not enough to assess (older Paragon materials show \"M\" for the lowest levels). There is no overall or composite score. AlmiCELPIP estimates each skill from your practice and shows the most-likely CELPIP level with its CLB and a likely range. Paragon publishes no table that turns raw answers into a level, so this is an AlmiCELPIP estimate.",
   },
   {
     q: "What CLB do I need?",
@@ -130,7 +133,9 @@ function ScoreMockup() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  // RR-475: counted from the database (cached for an hour); null when the database is unreachable → no counts shown
+  const counts = await getBankCounts();
   return (
     <div className="flex flex-1 flex-col bg-almi-bg text-almi-text">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
@@ -146,8 +151,8 @@ export default function Home() {
               Practise the CELPIP with <span className="text-almi-coral-text">honest AI feedback.</span>
             </h1>
             <p className="mt-5 text-lg text-almi-text">
-              Original practice for all four skills, with a per-skill estimate on the Canadian Language
-              Benchmark (CLB 1–12) — so you know exactly what to work on next.
+              Original practice for all four skills, with a per-skill estimate on the CELPIP 0–12 scale
+              and the matching Canadian Language Benchmark (CLB) — so you know exactly what to work on next.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
@@ -156,9 +161,14 @@ export default function Home() {
               >
                 Try free for 48 hours
               </Link>
-              <Link href="/login" className="text-sm font-medium text-almi-coral-text hover:underline">
+              {/* RR-475: signed in, this becomes "Go to practice" (never "Log in") */}
+              <AuthAwareLink
+                href="/login"
+                className="text-sm font-medium text-almi-coral-text hover:underline"
+                signedIn={{ href: "/practice", label: "You're signed in. Go to practice →" }}
+              >
                 Already have an account? Log in →
-              </Link>
+              </AuthAwareLink>
             </div>
             <p className="mt-4 text-sm text-almi-text-muted">
               Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP
@@ -173,9 +183,9 @@ export default function Home() {
         <div className="mx-auto max-w-3xl">
           <h2 className="text-center text-3xl font-semibold text-almi-ink">An honest estimate, not a fake score</h2>
           <p className="mt-5 text-base text-almi-text">
-            CELPIP reports a separate level for each skill, calibrated one-to-one to the Canadian
-            Language Benchmark (CLB 1–12). The exact raw-to-level conversion is the test owner&apos;s and
-            varies by test form — so anyone promising you a precise CLB from practice is guessing.
+            CELPIP reports a separate level for each skill on a 0–12 scale: levels 3–12 match the
+            Canadian Language Benchmark (CLB 3–12) one-to-one, and level 2 covers CLB 1–2. Paragon publishes
+            no table that turns raw answers into a level — so anyone promising you a precise CLB from practice is guessing.
             AlmiCELPIP does the honest thing instead: we estimate each skill from your practice and show
             it as a CLB range with the most-likely level, relative to the CLB 7 that many programs ask for.
           </p>
@@ -183,6 +193,11 @@ export default function Home() {
             One principle runs through it: <strong className="text-almi-ink">tell you the truth.</strong> Honest
             feedback, original material, and a clear read on what to work on next — then confirm the CLB
             you need with IRCC.
+          </p>
+          <p className="mt-4 text-sm text-almi-text">
+            <Link href="/scores" className="font-semibold text-almi-coral-text hover:underline">
+              See the 0–12 scale and exactly how AlmiCELPIP scores →
+            </Link>
           </p>
         </div>
       </section>
@@ -213,6 +228,14 @@ export default function Home() {
               );
             })}
           </ul>
+          <div className="mt-6">
+            <BankCounts counts={counts} />
+          </div>
+          <p className="mt-4 text-center text-sm text-almi-text">
+            <Link href="/lessons" className="font-semibold text-almi-coral-text hover:underline">
+              Every task on one screen: structure, timing and common mistakes →
+            </Link>
+          </p>
         </div>
       </section>
 

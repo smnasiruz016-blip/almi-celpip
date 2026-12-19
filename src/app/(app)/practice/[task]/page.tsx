@@ -13,6 +13,8 @@ import { taskBySlug } from "@/lib/celpip/registry";
 import { SUBTEST_LABEL } from "@/lib/celpip/types";
 import { FreeTimeBanner } from "@/components/FreeTimeBanner";
 import { isTasteActive } from "@/lib/billing/taste";
+import { lessonFor } from "@/lib/celpip/lessons";
+import { LessonCard } from "@/components/celpip/LessonCard";
 
 async function beginAction(formData: FormData) {
   "use server";
@@ -107,6 +109,14 @@ export default async function TaskStartPage({
           </button>
         </form>
       )}
+
+      {/* RR-475 gap 10: the one-screen strategy lesson for this task, folded so the start button stays on top */}
+      <details className="rounded-2xl border border-almi-bg-peach bg-almi-bg p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-almi-ink">Strategy in one screen: structure, timing, mistakes</summary>
+        <div className="mt-3">
+          <LessonCard lesson={lessonFor(def.taskType)} headingLevel="h3" />
+        </div>
+      </details>
 
       <p className="text-xs text-almi-text-muted">
         Original to AlmiCELPIP — never copied from CELPIP. Results are a practice estimate, not an official

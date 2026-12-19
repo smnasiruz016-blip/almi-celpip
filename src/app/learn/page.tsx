@@ -39,6 +39,15 @@ export default function LearnHubPage() {
         <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">Learn</p>
         <h1 className="mt-1 text-3xl font-semibold leading-tight text-almi-ink">{TITLE}</h1>
         <p className="mt-3 text-base text-almi-text">{DESCRIPTION}</p>
+        {/* RR-475: the short versions live on their own pages; the guides below are the long versions */}
+        <p className="mt-3 text-sm text-almi-text">
+          Short on time?{" "}
+          <Link href="/lessons" className="font-semibold text-almi-coral-text hover:underline">Every task on one screen</Link>
+          {" · "}
+          <Link href="/scores" className="font-semibold text-almi-coral-text hover:underline">The 0–12 scale and how we score</Link>
+          {" · "}
+          <Link href="/clb-goals" className="font-semibold text-almi-coral-text hover:underline">CLB goals by program</Link>
+        </p>
       </header>
 
       {total === 0 ? (
