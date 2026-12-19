@@ -16,13 +16,13 @@ export const metadata: Metadata = {
     template: "%s · AlmiCELPIP",
   },
   description:
-    "Practise CELPIP — all four skills — with honest per-skill estimates on the Canadian Language Benchmark (CLB 1–12) and AI feedback. Covers CELPIP-General and CELPIP-General LS. Original material, never copied from CELPIP. Part of the AlmiWorld family.",
+    "Practise CELPIP — all four skills — with honest per-skill estimates on the CELPIP 0–12 scale, the Canadian Language Benchmark (CLB) beside each, and AI feedback. Covers CELPIP-General and CELPIP-General LS. Original material, never copied from CELPIP. Part of the AlmiWorld family.",
   applicationName: "AlmiCELPIP",
   authors: [{ name: "AlmiWorld" }],
   keywords: ["Canadian English Language Proficiency Index Program", "CELPIP", "CELPIP practice", "CELPIP preparation", "CELPIP General", "CELPIP General LS", "CELPIP writing", "CELPIP speaking", "CLB", "Canadian Language Benchmark", "AlmiCELPIP", "AlmiWorld"],
   openGraph: {
     title: "AlmiCELPIP — honest Canadian English Language Proficiency Index Program practice",
-    description: "Original practice with a per-skill CLB estimate (1–12), honest AI feedback, and both CELPIP-General and General LS.",
+    description: "Original practice with a per-skill estimate on the CELPIP 0–12 scale with its CLB, honest AI feedback, and both CELPIP-General and General LS.",
     url: SITE_URL,
     siteName: "AlmiCELPIP",
     type: "website",

@@ -70,7 +70,7 @@ export default async function SignupPage({
       <h1 className="text-2xl font-semibold text-almi-ink">Create your account</h1>
       <p className="mt-2 text-sm text-almi-text-muted">Try free for 48 hours, no card. Then $12/month. Cancel anytime.</p>
       <p className="mt-2 text-sm text-almi-text-muted">
-        Practise the Canadian English Language Proficiency Index Program with honest AI feedback on the CLB 1–12 scale.
+        Practise the Canadian English Language Proficiency Index Program with honest AI feedback and a per-skill estimate on the CELPIP 0–12 scale, with its CLB.
       </p>
 
       {error === "taken" && (

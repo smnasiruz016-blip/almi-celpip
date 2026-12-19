@@ -56,8 +56,9 @@ export default async function PracticePage() {
         <h1 className="mt-1 text-3xl font-semibold text-almi-ink">Choose a task</h1>
         <p className="mt-2 max-w-2xl text-sm text-almi-text">
           Listening and Reading are auto-marked, and free to practise for 3 days from your first set. Writing and Speaking are graded
-          with honest AI feedback against the four CELPIP criteria. Each skill is estimated on the
-          Canadian Language Benchmark (CLB 1–12) — shown as a range, never a single number.
+          with honest AI feedback against the four CELPIP criteria. Each skill gets an estimated CELPIP
+          level on the 0–12 scale with its Canadian Language Benchmark (CLB) beside it, plus a likely range.{" "}
+          <Link href="/scores" className="underline hover:text-almi-ink">How we score</Link>.
         </p>
       </header>
 

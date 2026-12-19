@@ -145,7 +145,8 @@ export function HonestScoringNote({ ls = false }: { ls?: boolean }) {
     <section className="mt-10">
       <h2 className="text-xl font-semibold text-almi-ink">An honest estimate, not a fake score</h2>
       <p className="mt-2 text-sm text-almi-text">
-        CELPIP gives each skill its own level on the Canadian Language Benchmark (CLB 1–12). There is
+        CELPIP gives each skill its own level on a 0–12 scale (levels 3–12 = CLB 3–12, level 2 = CLB
+        1–2; older Paragon materials show &quot;M&quot; for the lowest levels). There is
         no single overall score — IRCC reads each skill separately, so a strong average cannot cover a
         weak skill. AlmiCELPIP shows a practice estimate as a CLB <span className="font-semibold">range</span>,
         never an inflated single number, because a practice task is not the calibrated live exam.{" "}
