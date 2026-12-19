@@ -12,13 +12,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkInputs, MANIFEST_FILE, readLR } from "../../../src/lib/factory/rr475/inputs";
-import { clipsOf, sha, type ListenResult, type Manifest, type PackLR } from "../../../src/lib/factory/rr475/build";
+import { clipsOf, sha, spokenText, type ListenResult, type Manifest, type PackLR } from "../../../src/lib/factory/rr475/build";
 import { factHeard, heardLines } from "../../../src/lib/factory/rr418/listen-check";
 
 const WORK = join("scripts", "factory", "rr475", "_work");
 export const TRANSCRIPTS_FILE = join("scripts", "factory", "rr475", "transcripts.json");
 
-export const jobs = (lr: PackLR) => clipsOf(lr).map((c) => ({ key: c.key, file: c.file, scriptSha: sha(c.text), lines: c.lines.map((l) => ({ speaker: l.speaker, voice: l.voice, pitch: null, text: l.text })) }));
+export const jobs = (lr: PackLR) => clipsOf(lr).map((c) => ({ key: c.key, file: c.file, scriptSha: sha(c.text), lines: c.lines.map((l) => ({ speaker: l.speaker, voice: l.voice, pitch: null, text: spokenText(l.text) })) }));
 
 export function listenResults(lr: PackLR, transcripts: Record<string, string>, model: string): Record<string, ListenResult> {
   const out: Record<string, ListenResult> = {};

@@ -9,6 +9,16 @@ import { clipsOf, parseSpeakers, scriptLines, testId } from "./full-tests";
 
 export const LINE_MIN = 0.6;
 export const FACT_MIN = 0.75;
+/** inside a line, the most transcript words between two of its content words (stop words, fillers and short words sit between them) */
+export const MAX_GAP = 12;
+/** RR-475: a transcriber spells a name it does not know by ear ("Sunita" → "Sinita"): a word of 6+ letters with exactly one letter
+ *  substituted counts as heard. Never for digits, never for shorter words (a short word one letter off is often another word). */
+export function oneLetterOff(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length < 6 || /\d/.test(a + b)) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++d > 1) return false;
+  return d === 1;
+}
 
 const STOP = new Set("a an the and or but if of to in on at for with by from as is are was were be been being am i you he she it we they me him her us them my your his its our their this that these those there here so than then too very just not no yes do does did have has had will would can could should may might must shall into out up down over about what which who whom whose when where why how all any some more most such own same also only well oh okay ok um uh".split(" "));
 const UNITS: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
@@ -17,7 +27,7 @@ const ORD: Record<string, string> = { first: "1", second: "2", third: "3", fourt
 
 /** a speech transcriber writes "$65", "31st", "KL7Q2M", "10 GB", "mold"; a script says "sixty-five dollars", "thirty-first",
  *  "K-L-7-Q-2-M", "ten gigabytes", "mould". Both sides are brought to one form, so only a real failure to hear counts. */
-const SPELL: Record<string, string> = { chequing: "checking", cheque: "check", mould: "mold", centre: "center", centres: "centers", theatre: "theater", metre: "meter", metres: "meters", litre: "liter", litres: "liters", gb: "gigabytes", gigabyte: "gigabytes", km: "kilometres", kilometers: "kilometres", kilometer: "kilometres", kilometre: "kilometres", ok: "okay" };
+const SPELL: Record<string, string> = { chequing: "checking", cheque: "check", mould: "mold", centre: "center", centres: "centers", theatre: "theater", metre: "meter", metres: "meters", litre: "liter", litres: "liters", gb: "gigabytes", gigabyte: "gigabytes", km: "kilometres", kilometers: "kilometres", kilometer: "kilometres", kilometre: "kilometres", ok: "okay", licence: "license", licences: "licenses" };
 const ORD_TENS: Record<string, number> = { twentieth: 20, thirtieth: 30 };
 
 /** text → comparable tokens: lower case, number words → digits (incl. "seven hundred and eighty", "thirty-first", "a thousand"), "$12" →
@@ -66,7 +76,11 @@ export function heardLines(lines: { speaker: string; text: string }[], transcrip
     const end = Math.min(T.length, p + Math.max(40, 4 * all.length));
     let q = p, got = 0;
     for (const w of want) {
-      for (let i = q; i < end; i++) if (T[i] === w || Ts[i] === stem(w) || (i + 1 < T.length && T[i] + T[i + 1] === w)) { got++; q = i + 1; break; }
+      // RR-475: once the line has started, a word is looked for only a short way ahead (MAX_GAP): a homophone the transcriber wrote
+      // differently ("Four plane tickets" → "for plane tickets") must not let the same word much later in the clip pull the pointer
+      // past the rest of this line. The line's first word may still be anywhere in the window.
+      const stop = got === 0 ? end : Math.min(end, q + MAX_GAP);
+      for (let i = q; i < stop; i++) if (T[i] === w || Ts[i] === stem(w) || (i + 1 < T.length && T[i] + T[i + 1] === w) || oneLetterOff(T[i], w)) { got++; q = i + 1; break; }
     }
     const ok = got / want.length >= LINE_MIN;
     heard.push(ok);

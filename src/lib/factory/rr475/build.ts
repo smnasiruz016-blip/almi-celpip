@@ -59,7 +59,11 @@ const difficultyOf = (d: string): Row["difficulty"] => (d === "C1" || d === "C2"
 export const CLIP_DIR = "public/audio/rr475";
 export type Clip = { key: string; test: string; part: number; section: number | null; partId: string; lines: PackTurn[]; text: string; url: string; file: string };
 /** the text a clip says, speaker by speaker: what its scriptSha is taken of */
-export const clipText = (lines: PackTurn[]) => lines.map((l) => `${l.speaker} (${l.voice}): ${l.text}`).join("\n");
+export const clipText = (lines: PackTurn[]) => lines.map((l) => `${l.speaker} (${l.voice}): ${spokenText(l.text)}`).join("\n");
+/** RR-475: what the voice is given to say. The free voice reads a dashed digit code ("4-4-8-1-7") as "four dash four dash …"
+ *  (heard by the listen check), so a code is spoken digit by digit with short pauses ("4, 4, 8, 1, 7"). The transcript a learner
+ *  sees keeps the pack's text. Every other line is said exactly as written. */
+export const spokenText = (t: string) => t.replace(/\b\d(?:-\d){2,}\b/g, (m) => m.split("-").join(", "));
 
 export function clipsOf(lr: PackLR): Clip[] {
   const out: Clip[] = [];

@@ -112,7 +112,7 @@ let pass = 0, fail = 0;
         assert.equal(psql(db, `SELECT count(*) FROM "CelpipItem" WHERE id IN (${ids})`).trim(), "253");
       });
       await t(`${label} — 8 + 8 new full tests, each whole and active (L6–L13 with 6 parts, R6–R13 with 4)`, async () => {
-        const rows = psql(db, `SELECT payload->'fullTest'->>'test', count(*), bool_and(active) FROM "CelpipItem" WHERE "topicTag" = 'full-test' GROUP BY 1 ORDER BY 1`).trim().split("\n");
+        const rows = psql(db, `SELECT payload->'fullTest'->>'test', count(*), bool_and(active) FROM "CelpipItem" WHERE "topicTag" = 'full-test' GROUP BY 1 ORDER BY 1`).trim().split(/\r?\n/);
         const got = Object.fromEntries(rows.map((l) => { const [k, n, a] = l.split("|"); return [k, `${n}${a}`]; }));
         for (let i = 6; i <= 13; i++) { assert.equal(got[`L${i}`], "6t", `L${i}`); assert.equal(got[`R${i}`], "4t", `R${i}`); }
       });

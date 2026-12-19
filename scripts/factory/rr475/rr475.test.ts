@@ -3,13 +3,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitNote3, packRows, clipsOf, diagramBody, storedRow, type Row } from "../../../src/lib/factory/rr475/build";
+import { splitNote3, packRows, clipsOf, diagramBody, storedRow, spokenText, type Row } from "../../../src/lib/factory/rr475/build";
+import { heardLines, oneLetterOff } from "../../../src/lib/factory/rr418/listen-check";
 import { readLR, readWS, readManifest } from "../../../src/lib/factory/rr475/inputs";
 import { countWords } from "../../../src/lib/factory/rr475/gate";
 import { run, assetsOf, servedProblems } from "./apply-rr475";
 
 const lr = readLR(), ws = readWS();
 const rows = packRows(lr, ws, readManifest());
+
+test("listen check: a homophone does not let a later word pull the line away; a one-letter name variant is heard; a missing line still fails", () => {
+  const tr = "I'm not against it but let's be realistic. It sounds wonderful but we'd need to justify for plane tickets in August plus a rental car plus hotels every night. " +
+    "The road trip comes to about eleven thousand dollars and the cottage is around four thousand five hundred for two weeks, four days less driving.";
+  const line = { speaker: "Dad", text: "I'm not against it, but let's be realistic. It sounds wonderful, but we'd need to justify. Four plane tickets in August, plus a rental car, plus hotels every night." };
+  assert.deepEqual(heardLines([line], tr).heard, [true]);
+  assert.equal(oneLetterOff("sinita", "sunita"), true);
+  assert.equal(oneLetterOff("cat", "cut"), false, "short words are never forgiven");
+  assert.equal(oneLetterOff("sinata", "sunita"), false, "two letters off is not heard");
+  assert.deepEqual(heardLines([{ speaker: "Host", text: "Sunita, do you agree?" }], "Sinita, do you agree?").heard, [true]);
+  assert.deepEqual(heardLines([{ speaker: "Dad", text: "The ferry leaves at noon from the harbour terminal." }], tr).heard, [false], "a line that is not in the clip still fails");
+});
+
+test("a dashed digit code is spoken digit by digit; a range or a hyphenated word is said as written", () => {
+  assert.equal(spokenText("Sure, it's 4-4-8-1-7."), "Sure, it's 4, 4, 8, 1, 7.");
+  assert.equal(spokenText("open 2-3 May, a 3-day trip"), "open 2-3 May, a 3-day trip");
+});
 
 test("note 3 is split only where every clause belongs to one criterion", () => {
   assert.deepEqual(splitNote3("Natural, accurate delivery; within time."), { readability: "Natural, accurate delivery.", task: "Within time." });
