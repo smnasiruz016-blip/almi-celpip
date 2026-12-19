@@ -1,7 +1,7 @@
 // Shared CELPIP domain primitives.
 //
 // CELPIP reports a SEPARATE level per skill (Listening, Reading, Writing,
-// Speaking), calibrated 1:1 to the Canadian Language Benchmark (CLB 1-12). No
+// Speaking) on a 0–12 scale (levels 3–12 = CLB 3–12, 2 = CLB 1–2; see scale.ts). No
 // composite. The General/LS split is a session concept (General = 4 skills; LS =
 // Listening + Speaking). AlmiCELPIP shows an honest CLB estimate RANGE per skill
 // and always tells the user to confirm the CLB they need with IRCC.

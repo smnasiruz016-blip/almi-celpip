@@ -26,7 +26,7 @@ const rawSess = read("src/lib/celpip/session.ts");
 ok(/answers: \{\}/.test(rawSess.slice(rawSess.indexOf("export async function expireMockSection"))) && !/evaluateWriting|evaluateSpeaking/.test(sess.slice(sess.indexOf("expireMockSection"))), "at time-up the server marks Listening/Reading with no answers and calls no AI");
 const page = strip(read("src/app/(app)/practice/session/[sessionId]/page.tsx"));
 ok(/mockSectionSecondsLeft\(session\) === 0/.test(page) && /expireMockSection\(sessionId, user\.id\)/.test(page), "the session page ends an expired section on load (reload-safe)");
-ok(/<FullTestTimer key=\{current\.subTest\} secondsLeft=\{mockLeft\} finish=\{endSection\} \/>/.test(page), "the session page shows the section countdown and ends the section at zero");
+ok(/<FullTestTimer key=\{current\.subTest\} secondsLeft=\{mockLeft\} finish=\{endSection\}(?: restart=\{startAgain\})? \/>/.test(page), "the session page shows the section countdown and ends the section at zero"); // RR-475: an optional restart={startAgain} (the ask-first "Start again") is allowed
 const comp = strip(read("src/components/celpip/CelpipComposer.tsx"));
 ok((comp.match(/useTimeUp\(/g) ?? []).length >= 5 && /useTimeUp\(\(\) => \{ if \(!submitting && text\.trim\(\)\) void submit\(\{ text \}\); \}\);/.test(comp), "Listening, Reading and Writing submit what they have at time-up");
 const mockPage = read("src/app/(app)/practice/mock/page.tsx");

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { AuthAwareLink } from "@/components/AuthAwareLink";
 
 export default function ForgotPasswordPage() {
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
@@ -61,9 +61,14 @@ export default function ForgotPasswordPage() {
       )}
 
       <p className="mt-6 text-center text-sm text-almi-text-muted">
-        <Link href="/login" className="font-medium text-almi-coral-text hover:underline">
+        {/* RR-475: signed in, there is nothing to log in to; send the learner on to practice */}
+        <AuthAwareLink
+          href="/login"
+          className="font-medium text-almi-coral-text hover:underline"
+          signedIn={{ href: "/practice", label: "You're signed in. Go to practice →" }}
+        >
           Back to log in
-        </Link>
+        </AuthAwareLink>
       </p>
     </div>
   );

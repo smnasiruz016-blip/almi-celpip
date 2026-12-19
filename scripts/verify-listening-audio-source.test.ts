@@ -178,6 +178,23 @@ async function main() {
   });
   check("Reading still loses its answer key", !JSON.stringify(reading).includes('"answer"'));
 
+  // RR-475 · Part 5's still scene and a drawn diagram may cross; the transcript, the key and the "Why" still may not.
+  const WHY = "ZZQ_WHY_SENTINEL_ZZQ";
+  const p5Raw = {
+    audioScript: "Ana: " + SENTINEL, speakers: [{ role: "Ana", voice: "x" }],
+    questions: [{ id: "q1", stem: "S", options: [{ id: "a", text: "x" }], answer: "a", explanation: WHY, section: "s1" }],
+    note: "video", scene: { text: "A staff room.", imageUrl: "/images/rr475/listening/L1-P5.svg", imageAlt: "Three colleagues", secret: SENTINEL },
+  };
+  check("CONTROL · the Part 5 sentinels are present before sanitising", JSON.stringify(p5Raw).includes(SENTINEL) && JSON.stringify(p5Raw).includes(WHY));
+  const p5 = JSON.stringify(sanitizePayload("LISTENING_DISCUSSION" as never, p5Raw));
+  check("RR-475 · Part 5's scene picture and text cross", p5.includes("/images/rr475/listening/L1-P5.svg") && p5.includes("A staff room."));
+  check("RR-475 · no transcript, key, Why or unknown scene field crosses with the scene", !p5.includes(SENTINEL) && !p5.includes(WHY) && !p5.includes('"answer"') && !p5.includes("audioScript") && !p5.includes("secret"));
+  const diag = JSON.stringify(sanitizePayload("READING_DIAGRAM" as never, {
+    passages: [{ id: "p1", kind: "DIAGRAM", body: "| a | b |", imageUrl: "/images/rr475/reading/d.svg", imageAlt: "A map" }],
+    questions: [{ id: "q1", kind: "match", stem: "S", options: [], answer: "a", explanation: WHY }],
+  }));
+  check("RR-475 · a diagram's image crosses, its key and Why do not", diag.includes("/images/rr475/reading/d.svg") && diag.includes("A map") && !diag.includes(WHY) && !diag.includes('"answer"'));
+
   // ── verdict ───────────────────────────────────────────────────────────────
   console.log("\n" + (fail === 0 ? "PASS" : "FAIL") + " — " + pass + " passed, " + fail + " failed");
   if (SELF_TEST) {

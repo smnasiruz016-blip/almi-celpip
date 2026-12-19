@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthAwareLink } from "@/components/AuthAwareLink";
 
 export default async function VerifyEmailPage({
   searchParams,
@@ -33,16 +34,17 @@ export default async function VerifyEmailPage({
           {status === "expired" ? "Link expired" : "Invalid link"}
         </h1>
         <p className="mt-2 text-sm text-almi-text-muted">
-          The verification link is no longer valid. Log in and request a fresh one
-          from the banner on your account page.
+          The verification link is no longer valid. Request a fresh one from the banner on your
+          account page.
         </p>
-        <Link
+        {/* RR-475: signed in, the button goes straight to the account page (never "Log in") */}
+        <AuthAwareLink
           href="/login"
-          className="mt-6 inline-flex min-h-[44px] items-center justify-center bg-almi-coral px-6 py-3 text-sm font-semibold text-almi-ink hover:bg-almi-coral-deep"
-          style={{ borderRadius: 9999 }}
+          className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-full bg-almi-coral px-6 py-3 text-sm font-semibold text-almi-ink hover:bg-almi-coral-deep"
+          signedIn={{ href: "/account", label: "Go to my account" }}
         >
           Log in
-        </Link>
+        </AuthAwareLink>
       </div>
     );
   }
@@ -55,7 +57,7 @@ export default async function VerifyEmailPage({
         We sent a verification link to your email. Click it to confirm your account.
       </p>
       <p className="mt-4 text-xs text-almi-text-muted">
-        Didn&apos;t arrive? Check spam, or request a fresh link from your account page after logging in.
+        Didn&apos;t arrive? Check spam, or request a fresh link from your account page.
       </p>
     </div>
   );

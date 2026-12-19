@@ -20,6 +20,7 @@ function buildItems(isAdmin: boolean): Item[] {
   const items: Item[] = [
     { key: "home", href: "/", icon: "🏠", label: "Home", match: "/" },
     { key: "practice", href: "/practice", icon: "✏️", label: "Choose a Test", match: "/practice" },
+    { key: "plan", href: "/study-plan", icon: "🗓️", label: "Study plan", match: "/study-plan" }, // RR-475
     { key: "progress", href: "/account", icon: "📊", label: "My Progress", match: "/account" },
     { key: "account", href: "/account", icon: "👤", label: "Account", match: "/account" },
   ];

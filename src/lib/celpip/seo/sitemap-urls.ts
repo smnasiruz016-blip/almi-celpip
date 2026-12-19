@@ -40,7 +40,7 @@ export const SITEMAP_CHUNK = 10000;
 
 /** Fixed publication date for every sitemap entry AND the sitemap index. Never
  *  a wall clock — see the header. Bump by hand when the surface changes. */
-export const SITEMAP_LAST_MODIFIED = new Date("2026-08-24T00:00:00.000Z");
+export const SITEMAP_LAST_MODIFIED = new Date("2026-12-19T00:00:00.000Z"); // RR-475: +/scores, /clb-goals, /lessons
 
 /** Declared ceiling for the whole surface. The gate fails if the real count
  *  exceeds it, so a matrix cannot be reintroduced by accident.
@@ -70,6 +70,10 @@ export function buildCelpipSitemapUrls(): MetadataRoute.Sitemap {
   push("/pricing", 0.7, "weekly");
   push("/signup", 0.6, "weekly");
   push("/login", 0.5, "weekly");
+  // RR-475: the scale and how we score, CLB goals by program, and the one-screen task lessons.
+  push("/scores", 0.7, "monthly");
+  push("/clb-goals", 0.7, "monthly");
+  push("/lessons", 0.8, "monthly");
 
   // Hubs.
   for (const p of PROGRAMS) push(pathwayHubUrl(p), 0.8, "weekly");

@@ -27,10 +27,14 @@ export async function transcribeAudio(args: {
   filename: string;
   durationSeconds: number;
   userId: string | null;
+  /** RR-475 · optional Whisper prompt (free: same request, same price). A prompt written with fillers makes Whisper keep the
+   *  learner's "um"/"uh" instead of tidying them away, so the delivery metrics can count them. */
+  prompt?: string;
 }): Promise<string> {
   const form = new FormData();
   form.append("file", args.file, args.filename);
   form.append("model", "whisper-1");
+  if (args.prompt) form.append("prompt", args.prompt);
 
   let res: Response;
   try {

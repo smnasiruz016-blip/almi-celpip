@@ -14,6 +14,11 @@ import { prisma } from "@/lib/prisma";
 import { CELPIP_HANDLERS } from "@/lib/celpip/registry";
 import { fractionToEstimate } from "@/lib/celpip/scale";
 import { transcribeAudio } from "@/lib/ai/openai";
+import { surveyChoiceMissing } from "@/lib/celpip/tasks/writing";
+import { deliveryMetrics } from "@/lib/celpip/delivery";
+
+/** RR-475 · a Whisper prompt written with fillers, so the transcript keeps the learner's "um" / "uh" (no extra cost) */
+const WHISPER_FILLER_PROMPT = "Umm, let me think, like, hmm... Okay, so, uh, I mean, you know, here's what I, um, think.";
 
 export const runtime = "nodejs";
 
@@ -27,16 +32,18 @@ export async function POST(req: Request): Promise<NextResponse> {
   let attemptId = "";
   let responseValue: unknown = {};
   let timeSpent = 0;
-  let audio: { file: Blob; durationSeconds: number } | null = null;
+  let audio: { file: Blob; durationSeconds: number; longestPauseSec: number | null; spokeUntilSec: number | null } | null = null;
 
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData();
     attemptId = String(form.get("attemptId") ?? "");
     timeSpent = Number(form.get("timeSpentSeconds") ?? 0);
     const f = form.get("audio");
-    const dur = Number(form.get("durationSeconds") ?? 0);
+    // RR-475 · durationSec (the recording's length), longestPauseSec and spokeUntilSec come from the browser's silence detection
+    const dur = Number(form.get("durationSec") ?? form.get("durationSeconds") ?? 0);
+    const optNum = (k: string) => { const v = form.get(k); const n = v === null ? NaN : Number(v); return Number.isFinite(n) && n >= 0 ? n : null; };
     if (f instanceof Blob) {
-      audio = { file: f, durationSeconds: Number.isFinite(dur) ? dur : 0 };
+      audio = { file: f, durationSeconds: Number.isFinite(dur) ? dur : 0, longestPauseSec: optNum("longestPauseSec"), spokeUntilSec: optNum("spokeUntilSec") };
     }
   } else {
     let body: { attemptId?: unknown; response?: unknown; timeSpentSeconds?: unknown };
@@ -56,13 +63,22 @@ export async function POST(req: Request): Promise<NextResponse> {
 
   const attempt = await prisma.celpipAttempt.findFirst({
     where: { id: attemptId, userId: user.id },
-    include: { item: true, session: { select: { mode: true } } },
+    include: { item: true, session: { select: { mode: true, status: true, currentStep: true } } },
   });
   if (!attempt) {
     return NextResponse.json({ ok: false, error: "Attempt not found" }, { status: 404 });
   }
   if (attempt.status === "SCORED") {
     return NextResponse.json({ ok: true, alreadyScored: true });
+  }
+  // RR-475 · page locking, as on the real test: in a session (full test, mock, practice set) only the part in progress can be
+  // submitted. A part the test has moved past, or any part of a finished test, is locked and cannot be reopened or changed.
+  if (attempt.session && (attempt.session.status === "COMPLETED" || attempt.sessionStep !== attempt.session.currentStep)) {
+    return NextResponse.json({ ok: false, locked: true, error: "This part is locked: the test has moved on, so it cannot be changed." }, { status: 409 });
+  }
+  // RR-475 · Writing Task 2: the Option A / Option B choice is required before submit (checked before any AI call or free use)
+  if (surveyChoiceMissing(attempt.taskType, responseValue)) {
+    return NextResponse.json({ ok: false, error: "Choose Option A or Option B before you submit." }, { status: 400 });
   }
 
   const handler = CELPIP_HANDLERS[attempt.taskType];
@@ -116,8 +132,13 @@ export async function POST(req: Request): Promise<NextResponse> {
         filename: "speech.webm",
         durationSeconds: audio.durationSeconds,
         userId: user.id,
+        prompt: WHISPER_FILLER_PROMPT,
       });
-      responseValue = { transcript };
+      // RR-475 · delivery metrics (wpm, longest pause, fillers, % of the speaking time used), computed here from the transcript and
+      // the browser's numbers, stored with the transcript and shown in the result
+      const speakSeconds = Number((attempt.item.payload as { speakSeconds?: unknown } | null)?.speakSeconds) || 0;
+      const delivery = deliveryMetrics({ transcript, speakSeconds, durationSec: audio.durationSeconds, longestPauseSec: audio.longestPauseSec, spokeUntilSec: audio.spokeUntilSec });
+      responseValue = { transcript, delivery };
     } catch (err) {
       console.error("[celpip.submit] transcription failed:", err);
       await releaseFreeUse();
