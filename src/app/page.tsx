@@ -5,6 +5,7 @@ import { SUBTEST_LABEL, VERSION_LABEL } from "@/lib/celpip/types";
 import type { CelpipSubTest, CelpipVersion } from "@prisma/client";
 import { TestimonialsSection } from "@/components/reviews/TestimonialsSection";
 import { AuthAwareLink } from "@/components/AuthAwareLink";
+import { TrialText } from "@/components/TrialText";
 import { BankCounts } from "@/components/celpip/BankCounts";
 import { getBankCounts } from "@/lib/celpip/bank-counts-server";
 
@@ -155,12 +156,14 @@ export default async function Home() {
               and the matching Canadian Language Benchmark (CLB) — so you know exactly what to work on next.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
+              {/* RR-480c: signed in, the trial button is not drawn (the link beside it says "Go to practice") */}
+              <AuthAwareLink
                 href="/signup"
                 className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-almi-coral/30"
+                signedIn={null}
               >
                 Try free for 48 hours
-              </Link>
+              </AuthAwareLink>
               {/* RR-475: signed in, this becomes "Go to practice" (never "Log in") */}
               <AuthAwareLink
                 href="/login"
@@ -293,19 +296,19 @@ export default async function Home() {
       <section className="border-t border-almi-bg-peach bg-almi-paper px-6 py-16">
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="text-3xl font-semibold text-almi-ink">Simple, honest pricing</h2>
-          <p className="mt-3 text-xl font-semibold text-almi-ink">Try free for 48 hours, no card. Then $12/month. Cancel anytime.</p>
+          <p className="mt-3 text-xl font-semibold text-almi-ink"><TrialText>Try free for 48 hours, no card. Then $12/month. Cancel anytime.</TrialText></p>
           <ul className="mx-auto mt-6 max-w-xl space-y-2 text-left text-sm text-almi-text">
             {PRICING_LINES.map((line) => (
               <li key={line} className="flex items-start gap-2">
                 <span aria-hidden className="mt-0.5 flex-shrink-0 select-none font-bold text-almi-teal">✓</span>
-                <span>{line}</span>
+                <span><TrialText>{line}</TrialText></span>
               </li>
             ))}
           </ul>
           <div className="mt-8">
-            <Link href="/signup" className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep">
+            <AuthAwareLink href="/signup" className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep" signedIn={{ href: "/practice", label: "Go to practice →" }}>
               Try free for 48 hours
-            </Link>
+            </AuthAwareLink>
           </div>
           <p className="mt-4 text-sm text-almi-text-muted">
             <Link href="/pricing" className="underline hover:text-almi-ink">See full pricing</Link>
@@ -321,7 +324,7 @@ export default async function Home() {
             {FAQ.map((f) => (
               <div key={f.q} className="rounded-2xl border border-almi-bg-peach bg-almi-bg p-6">
                 <dt className="text-lg font-semibold text-almi-ink">{f.q}</dt>
-                <dd className="mt-2 text-sm text-almi-text">{f.a}</dd>
+                <dd className="mt-2 text-sm text-almi-text"><TrialText>{f.a}</TrialText></dd>
               </div>
             ))}
           </dl>
@@ -336,13 +339,12 @@ export default async function Home() {
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-semibold text-almi-ink">Practise honestly. Walk in ready.</h2>
           <p className="mt-3 text-base text-almi-text">
-            Real CELPIP skills, honest per-skill CLB estimates, original material. Try free for 48 hours, no card. Then
-            $12/month.
+            <TrialText>Real CELPIP skills, honest per-skill CLB estimates, original material. Try free for 48 hours, no card. Then $12/month.</TrialText>
           </p>
           <div className="mt-8">
-            <Link href="/signup" className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep">
+            <AuthAwareLink href="/signup" className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep" signedIn={{ href: "/practice", label: "Go to practice →" }}>
               Try free for 48 hours
-            </Link>
+            </AuthAwareLink>
           </div>
         </div>
       </section>
