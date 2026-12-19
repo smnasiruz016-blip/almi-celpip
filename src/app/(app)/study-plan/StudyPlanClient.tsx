@@ -34,7 +34,7 @@ function Sparkline({ points }: { points: number[] }) {
   const d = last.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Last ${last.length} estimates: ${last.join(", ")}`}>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" className="text-almi-teal" />
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" className="text-almi-teal-text" />
     </svg>
   );
 }
