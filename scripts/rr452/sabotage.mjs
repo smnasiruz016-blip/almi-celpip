@@ -9,7 +9,7 @@ const run = ([cmd, args]) => spawnSync(cmd, args, { encoding: "utf8", windowsHid
 const red = (r) => r.status !== 0 || /FAIL/.test(r.stdout);
 
 const FAULTS = [
-  ["the session page drops the mock countdown", "src/app/(app)/practice/session/[sessionId]/page.tsx", (s) => s.replace("<FullTestTimer key={current.subTest} secondsLeft={mockLeft} finish={endSection} />", "<span />"), GATE],
+  ["the session page drops the mock countdown", "src/app/(app)/practice/session/[sessionId]/page.tsx", (s) => s.replace("<FullTestTimer key={current.subTest} secondsLeft={mockLeft} finish={endSection} restart={startAgain} />", "<span />"), GATE],
   ["the page no longer ends an expired section on load", "src/app/(app)/practice/session/[sessionId]/page.tsx", (s) => s.replace("if (mockSectionSecondsLeft(session) === 0) {", "if (false) {"), GATE],
   ["the server ends a section early", "src/lib/celpip/session.ts", (s) => s.replace("if (mockSectionSecondsLeft(session, now) !== 0) return;", "if (mockSectionSecondsLeft(session, now) === null) return;"), GATE],
   ["Writing ignores time-up", "src/components/celpip/CelpipComposer.tsx", (s) => s.replace("useTimeUp(() => { if (!submitting && text.trim()) void submit({ text }); });", ""), GATE],

@@ -4,7 +4,9 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { openPractice, wouldRefusePractice } from "@/lib/billing/free-window";
-import { listFullTests, startFullTest } from "@/lib/celpip/session";
+import { listFullTests, startFullTest, fullTestPlanOf, fullTestSecondsLeft } from "@/lib/celpip/session";
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { FULL_TEST_MINUTES, OFFICIAL } from "@/lib/factory/rr418/full-tests";
 
 async function startAction(formData: FormData) {
@@ -23,6 +25,18 @@ export default async function FullTestPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const { unavailable } = await searchParams;
   const tests = await listFullTests();
+  // RR-475 · an unfinished timed full test is offered first: "Resume" or start a new one (a test whose time ran out while the learner
+  // was away opens its ask-first screen)
+  const open = (
+    await prisma.celpipSession.findMany({
+      where: { userId: user.id, mode: "PRACTICE_SET", status: "IN_PROGRESS", plan: { not: Prisma.DbNull } },
+      orderBy: { startedAt: "desc" },
+      take: 5,
+      select: { id: true, plan: true, startedAt: true, currentStep: true, targetCount: true },
+    })
+  ).find((s) => fullTestPlanOf(s.plan));
+  const openPlan = open ? fullTestPlanOf(open.plan) : null;
+  const openLeft = open ? fullTestSecondsLeft(open) : null;
   const group = (skill: "L" | "R") => tests.filter((t) => t.skill === skill);
   const block = (skill: "L" | "R") => {
     const label = skill === "L" ? "Full Listening test" : "Full Reading test";
@@ -66,6 +80,21 @@ export default async function FullTestPage({ searchParams }: { searchParams: Pro
       <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">AlmiCELPIP</p>
       <h1 className="text-3xl font-semibold text-almi-ink">Full-length tests</h1>
       {unavailable && <p className="rounded-xl border border-almi-coral/40 bg-almi-coral/5 px-4 py-3 text-sm text-almi-coral-text">That test is not available right now.</p>}
+      {open && openPlan && (
+        <div className="rounded-xl border border-almi-teal/30 bg-almi-teal/5 px-4 py-4" data-resume="">
+          <p className="text-sm font-semibold text-almi-ink">
+            You have {openPlan.title} in progress — part {open.currentStep + 1} of {open.targetCount}
+            {openLeft ? `, ${Math.ceil(openLeft / 60)} min left on its clock` : ", and its time has run out"}.
+          </p>
+          <p className="mt-1 text-xs text-almi-text-muted">The clock kept running while you were away, as on the real test.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <a href={`/practice/session/${open.id}`} className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-almi-teal px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+              Resume →
+            </a>
+            <span className="self-center text-xs text-almi-text-muted">or start a new test below.</span>
+          </div>
+        </div>
+      )}
       {block("L")}
       {block("R")}
       <p className="text-xs text-almi-text-muted">

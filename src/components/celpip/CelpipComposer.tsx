@@ -8,16 +8,30 @@
 //
 // The server passes a SANITIZED payload (answer keys + audio scripts stripped).
 // Objective answers post as { answers: { [questionId]: value } }.
+//
+// RR-475 · the real-test interface (specs §2–§5):
+//   - Listening plays ONCE (audio-once.ts): a retry only when nothing has played yet; never a replay, not even after a reload.
+//   - Part 5 shows its still scene; a Reading diagram shows its picture with the table behind "Show as a table".
+//   - Writing: Task 1 27 min, Task 2 26 min from the server's startedAt; the survey needs an explicit Option A / B choice; a live word
+//     counter by the ONE word rule (words.ts) the server also uses.
+//   - Speaking: a PREP countdown, then recording starts by itself and a SPEAK countdown stops it at the limit (both from a deadline);
+//     silence is measured while recording (delivery.ts) and sent with the audio.
+//   - When a clock reaches zero while the learner is away (tab hidden or closed), an ask-first screen, never a silent submit.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { loadListeningAudio } from "@/lib/celpip/listening-audio";
 import { deadlineFrom, nowMs, secondsUntil } from "@/lib/celpip/countdown";
+import { canPress, onceNext, onceStorageKey, type OnceEvent, type OnceState } from "@/lib/celpip/audio-once";
+import { countWords, WORD_RULE } from "@/lib/celpip/words";
+import { createPauseTracker, rmsOf } from "@/lib/celpip/delivery";
 import type { CelpipTaskType } from "@prisma/client";
 
 const SUBMIT_BTN =
   "inline-flex min-h-[44px] items-center justify-center rounded-full bg-almi-coral px-6 py-3 text-sm font-semibold text-almi-ink hover:bg-almi-coral-deep disabled:opacity-60";
+const SECOND_BTN =
+  "inline-flex min-h-[44px] items-center justify-center rounded-full border border-almi-ink/15 bg-almi-paper px-6 py-3 text-sm font-semibold text-almi-ink hover:border-almi-coral";
 const FIELD =
   "w-full rounded-lg border border-almi-bg-peach bg-almi-bg px-3 py-2 text-sm text-almi-ink";
 
@@ -39,7 +53,7 @@ function useSubmit(attemptId: string) {
   const [error, setError] = useState<string | null>(null);
   const startedAt = useState(() => Date.now())[0];
 
-  async function submit(response: unknown) {
+  async function submit(response: unknown): Promise<boolean> {
     setSubmitting(true);
     setError(null);
     try {
@@ -56,16 +70,91 @@ function useSubmit(attemptId: string) {
       if (!res.ok || !data.ok) {
         setError(data.error ?? "Something went wrong. Try again.");
         setSubmitting(false);
-        return;
+        return false;
       }
       router.refresh();
+      return true;
     } catch {
       setError("Network error. Try again.");
       setSubmitting(false);
+      return false;
     }
   }
   return { submit, submitting, error };
 }
+
+/** RR-475 · a countdown that reads from a deadline fixed when it mounts (RR-457), re-syncs when the tab is shown again, and calls
+ *  onZero ONCE at zero with `away` = the page was hidden when the deadline passed (the learner was not there to see it). */
+function useDeadlineClock(seconds: number, onZero: (away: boolean) => void): number {
+  const [left, setLeft] = useState(seconds);
+  const cb = useRef(onZero);
+  cb.current = onZero;
+  useEffect(() => {
+    const deadline = deadlineFrom(seconds, nowMs());
+    let hiddenFrom: number | null = document.hidden ? nowMs() : null;
+    let fired = false;
+    const tick = () => {
+      const now = nowMs();
+      const s = secondsUntil(deadline, now);
+      setLeft(s);
+      if (s === 0 && !fired) {
+        fired = true;
+        cb.current(document.hidden || (hiddenFrom !== null && hiddenFrom < deadline));
+      }
+      if (document.hidden) { if (hiddenFrom === null) hiddenFrom = now; } else hiddenFrom = null;
+    };
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", tick);
+    };
+    // the deadline is fixed once, at mount: a stage that needs a new clock is a new (keyed) component
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return left;
+}
+
+/** RR-475 · the ask-first screen when a clock ran out while the learner was away */
+function AwayScreen({ onResults, resultsLabel = "See your results", resultsNote, restartHref, onRestart, busy }: {
+  onResults?: () => void;
+  resultsLabel?: string;
+  resultsNote?: string;
+  restartHref?: string;
+  onRestart?: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-almi-coral/40 bg-almi-coral/5 p-5" data-away="">
+      <p className="text-base font-semibold text-almi-ink">Time ran out while you were away.</p>
+      <p className="mt-1 text-sm text-almi-text">
+        On the real test the clock does not stop. Nothing was submitted for you: choose what happens next.
+      </p>
+      {resultsNote && <p className="mt-2 text-sm text-almi-text-muted">{resultsNote}</p>}
+      <div className="mt-4 flex flex-wrap gap-3">
+        {onResults && (
+          <button type="button" onClick={onResults} disabled={busy} className={SUBMIT_BTN}>
+            {busy ? "Submitting…" : resultsLabel}
+          </button>
+        )}
+        {onRestart ? (
+          <button type="button" onClick={onRestart} className={SECOND_BTN}>Start again</button>
+        ) : restartHref ? (
+          <a href={restartHref} className={SECOND_BTN}>Start again</a>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+const store = {
+  get: (k: string): string | null => { try { return window.localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* private mode: nothing to keep */ } },
+  del: (k: string) => { try { window.localStorage.removeItem(k); } catch { /* nothing to remove */ } },
+};
 
 // ---- Shared question types (sanitized — no answer keys) ----
 type Option = { id: string; text: string };
@@ -113,71 +202,107 @@ function QuestionField({
 }
 
 // ---- Listening: play-once audio + questions ----
-function ListeningAudio({ attemptId, audioUrl }: { attemptId: string; audioUrl: string | null }) {
-  const [state, setState] = useState<"idle" | "loading" | "playing" | "done" | "error">("idle");
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const urlRef = useRef<string | null>(null);
-
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
+/** RR-475 · one clip that plays ONCE (audio-once.ts). `load` resolves the URL to play. The start is remembered in localStorage, so a
+ *  reload shows "Played" instead of offering the clip again. onHeard fires once the clip has ended or stopped part-way. */
+function usePlayOnce(storageKey: string, load: () => Promise<string>, onHeard?: () => void) {
+  const [state, setState] = useState<OnceState>("idle");
+  const stateRef = useRef<OnceState>("idle");
+  const heardRef = useRef(onHeard);
+  heardRef.current = onHeard;
+  const dispatch = (e: OnceEvent) => {
+    const next = onceNext(stateRef.current, e);
+    stateRef.current = next;
+    setState(next);
+    if (next === "done" || next === "stopped") heardRef.current?.();
+  };
+  useEffect(() => {
+    // a clip that already started before a reload is not offered again
+    if (store.get(storageKey) && stateRef.current === "idle") {
+      stateRef.current = "done";
+      const t = setTimeout(() => { setState("done"); heardRef.current?.(); }, 0);
+      return () => clearTimeout(t);
+    }
+  }, [storageKey]);
 
   async function play() {
-    setState("loading");
+    if (!canPress(stateRef.current)) return; // no replay once any sound has played
+    dispatch("press");
     try {
-      // Stored clip → played straight from its URL. No route call, no synthesiser.
-      // No stored clip → today's fallback, unchanged.
-      const loaded = await loadListeningAudio({ attemptId, audioUrl });
-      urlRef.current = loaded.objectUrl;
-      const audio = new Audio(loaded.playbackUrl);
-      audioRef.current = audio;
-      audio.onended = () => setState("done");
-      audio.onerror = () => setState("error");
+      const url = await load();
+      const audio = new Audio(url);
+      audio.addEventListener("playing", () => {
+        store.set(storageKey, "1");
+        if (stateRef.current === "loading") dispatch("sound");
+      });
+      audio.onended = () => dispatch("ended");
+      audio.onerror = () => dispatch("error");
       await audio.play();
-      setState("playing");
+      if (stateRef.current === "loading") { store.set(storageKey, "1"); dispatch("sound"); }
     } catch {
-      setState("error");
+      dispatch("error");
     }
   }
+  return { state, play };
+}
 
+function PlayOnceBox({ title, note, state, onPlay }: { title: string; note: string; state: OnceState; onPlay: () => void }) {
   return (
-    <div className="rounded-xl border border-almi-teal/30 bg-almi-teal/5 px-4 py-4">
+    <div className="rounded-xl border border-almi-teal/30 bg-almi-teal/5 px-4 py-4" data-audio-state={state}>
       <div className="flex items-center gap-3">
         <span aria-hidden className="text-xl">🎧</span>
         <div className="flex-1">
-          <p className="text-sm font-semibold text-almi-ink">Audio</p>
-          <p className="text-xs text-almi-text-muted">
-            Plays once, like the real test. Read the questions first.
-          </p>
+          <p className="text-sm font-semibold text-almi-ink">{title}</p>
+          <p className="text-xs text-almi-text-muted">{note}</p>
         </div>
         <button
           type="button"
-          onClick={play}
-          disabled={state === "loading" || state === "playing" || state === "done"}
+          onClick={onPlay}
+          disabled={!canPress(state)}
           className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-almi-teal px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
         >
           {state === "idle" && "Play audio"}
           {state === "loading" && "Loading…"}
           {state === "playing" && "Playing…"}
           {state === "done" && "Played"}
-          {state === "error" && "Retry"}
+          {state === "failed" && "Try again"}
+          {state === "stopped" && "Stopped"}
         </button>
       </div>
-      {state === "error" && (
+      {state === "failed" && (
         <p className="mt-2 text-xs font-medium text-almi-coral-text">
-          Audio could not be played. Press Retry — if it still will not play,
-          refresh the page and start the set again.
+          The audio could not load. Nothing has played yet, so you can try again. If it still will not play, refresh the page.
+        </p>
+      )}
+      {state === "stopped" && (
+        <p className="mt-2 text-xs font-medium text-almi-coral-text">
+          The audio stopped part-way. On the real test a recording plays once, so it cannot be played again. Answer what you can.
         </p>
       )}
     </div>
   );
 }
 
+function ListeningAudio({ attemptId, audioUrl }: { attemptId: string; audioUrl: string | null }) {
+  const urlRef = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    },
+    [],
+  );
+  const { state, play } = usePlayOnce(onceStorageKey(attemptId, "main"), async () => {
+    // Stored clip → played straight from its URL. No route call, no synthesiser.
+    // No stored clip → today's fallback, unchanged.
+    const loaded = await loadListeningAudio({ attemptId, audioUrl });
+    urlRef.current = loaded.objectUrl;
+    return loaded.playbackUrl;
+  });
+  return <PlayOnceBox title="Audio" note="Plays once, like the real test. Read the questions first." state={state} onPlay={play} />;
+}
+
 // RR-418 · Listening Part 1 of a full test: three sections, each its own clip that plays once; a section's questions appear only after
 // its clip has played, and the next section can be played only after that (like the real test, where the questions come in between).
+// RR-475 · moving to the next section locks the one before: its questions are no longer shown.
 type Section = { id: string; label: string; audioUrl: string };
 function SectionedListening({ attemptId, prompt, sections, questions }: { attemptId: string; prompt: string; sections: Section[]; questions: Question[] }) {
   const { submit, submitting, error } = useSubmit(attemptId);
@@ -196,7 +321,7 @@ function SectionedListening({ attemptId, prompt, sections, questions }: { attemp
           <li key={x.id} className={`rounded-full px-3 py-1 ${i === at ? "bg-almi-teal text-white" : i < at ? "bg-almi-teal/15 text-almi-teal-text" : "bg-almi-bg-peach text-almi-text-muted"}`}>{x.label}</li>
         ))}
       </ol>
-      <SectionAudio key={s.id} label={s.label} audioUrl={s.audioUrl} onEnded={() => setHeard((h) => ({ ...h, [s.id]: true }))} />
+      <SectionAudio key={s.id} attemptId={attemptId} id={s.id} label={s.label} audioUrl={s.audioUrl} onHeard={() => setHeard((h) => ({ ...h, [s.id]: true }))} />
       {heard[s.id] ? (
         <div className="space-y-3">
           {mine.map((q) => (
@@ -223,38 +348,12 @@ function SectionedListening({ attemptId, prompt, sections, questions }: { attemp
   );
 }
 
-function SectionAudio({ label, audioUrl, onEnded }: { label: string; audioUrl: string; onEnded: () => void }) {
-  const [state, setState] = useState<"idle" | "playing" | "done" | "error">("idle");
-  async function play() {
-    try {
-      const audio = new Audio(audioUrl);
-      audio.onended = () => { setState("done"); onEnded(); };
-      audio.onerror = () => setState("error");
-      await audio.play();
-      setState("playing");
-    } catch {
-      setState("error");
-    }
-  }
-  return (
-    <div className="rounded-xl border border-almi-teal/30 bg-almi-teal/5 px-4 py-4">
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="text-xl">🎧</span>
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-almi-ink">{label}</p>
-          <p className="text-xs text-almi-text-muted">Plays once, like the real test.</p>
-        </div>
-        <button type="button" onClick={play} disabled={state === "playing" || state === "done"} className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-almi-teal px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
-          {state === "idle" && "Play"}
-          {state === "playing" && "Playing…"}
-          {state === "done" && "Played"}
-          {state === "error" && "Retry"}
-        </button>
-      </div>
-      {state === "error" && <p className="mt-2 text-xs font-medium text-almi-coral-text">Audio could not be played. Press Retry.</p>}
-    </div>
-  );
+function SectionAudio({ attemptId, id, label, audioUrl, onHeard }: { attemptId: string; id: string; label: string; audioUrl: string; onHeard: () => void }) {
+  const { state, play } = usePlayOnce(onceStorageKey(attemptId, id), async () => audioUrl, onHeard);
+  return <PlayOnceBox title={label} note="Plays once, like the real test." state={state} onPlay={play} />;
 }
+
+type Scene = { text: string; imageUrl: string; imageAlt: string };
 
 function ListeningComposer({
   attemptId,
@@ -272,17 +371,34 @@ function ListeningComposer({
   return <PlainListening attemptId={attemptId} prompt={prompt} payload={payload} audioUrl={audioUrl} />;
 }
 
+/** RR-475 · Listening Part 5: on the real test a video. Here, the still picture and the scene text, shown with the audio. */
+function SceneStill({ scene }: { scene: Scene }) {
+  return (
+    <figure className="overflow-hidden rounded-xl border border-almi-bg-peach bg-almi-paper" data-scene="">
+      <Image src={scene.imageUrl} alt={scene.imageAlt || "The scene of this discussion"} width={960} height={540} className="h-auto w-full object-cover" unoptimized />
+      <figcaption className="space-y-1 px-4 py-3">
+        {scene.text && <p className="text-sm text-almi-text">{scene.text}</p>}
+        <p className="text-xs text-almi-text-muted">On the real test this part is a video. Here you see a still picture and hear the audio.</p>
+      </figcaption>
+    </figure>
+  );
+}
+
 function PlainListening({ attemptId, prompt, payload, audioUrl }: { attemptId: string; prompt: string; payload: unknown; audioUrl: string | null }) {
   const { submit, submitting, error } = useSubmit(attemptId);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   useTimeUp(() => { if (!submitting) void submit({ answers }); });
-  const p = (payload ?? {}) as { questions?: Question[]; note?: string };
+  const p = (payload ?? {}) as { questions?: Question[]; note?: string; scene?: Scene };
   const questions: Question[] = p.questions ?? [];
 
   return (
     <div className="space-y-5">
       <p className="text-sm text-almi-text">{prompt}</p>
-      {p.note && <p className="rounded-xl border border-almi-accent/40 bg-almi-accent/10 px-4 py-3 text-sm text-almi-ink">{p.note}</p>}
+      {p.scene?.imageUrl ? (
+        <SceneStill scene={p.scene} />
+      ) : (
+        p.note && <p className="rounded-xl border border-almi-accent/40 bg-almi-accent/10 px-4 py-3 text-sm text-almi-ink">{p.note}</p>
+      )}
       <ListeningAudio attemptId={attemptId} audioUrl={audioUrl} />
       <div className="space-y-3">
         {questions.map((q) => (
@@ -303,22 +419,27 @@ function PlainListening({ attemptId, prompt, payload, audioUrl }: { attemptId: s
 }
 
 // ---- Reading: passages + questions + elapsed timer ----
+/** time spent so far, read from the moment it mounted (never a tally of ticks) */
 function ElapsedTimer() {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setSecs((s) => s + 1), 1000);
-    return () => clearInterval(t);
+    const from = nowMs();
+    const sync = () => setSecs(Math.max(0, Math.floor((nowMs() - from) / 1000)));
+    const t = setInterval(sync, 1000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
-  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
-  const ss = String(secs % 60).padStart(2, "0");
   return (
     <span className="rounded-full bg-almi-bg-peach px-3 py-1 text-xs font-semibold text-almi-text-muted">
-      ⏱ {mm}:{ss}
+      ⏱ {mmss(secs)}
     </span>
   );
 }
 
-type ReadingText = { id: string; heading?: string; body: string; kind?: string };
+type ReadingText = { id: string; heading?: string; body: string; kind?: string; imageUrl?: string; imageAlt?: string };
 type RQuestion = Question & { kind?: string; blank?: number; passage?: string };
 
 /** a passage's body, with "| a | b |" lines shown as a table (the diagram) and every [n] mark of a blank shown as its drop-down */
@@ -391,12 +512,29 @@ function ReadingComposer({
   // RR-418: a text with blanks (the reply, email or comment) comes AFTER the questions on the first text, as in the real test
   const withBlanks = passages.filter((t) => blanks.some((b) => b.passage === t.id));
   const first = passages.filter((t) => !withBlanks.includes(t));
-  const card = (t: ReadingText) => (
-    <div key={t.id} className="rounded-xl border border-almi-bg-peach bg-almi-paper px-4 py-3" data-passage={t.kind ?? t.id}>
-      {t.heading && <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">{t.heading}</p>}
-      <PassageBody body={t.body} blanks={blanks.filter((b) => b.passage === t.id)} answers={answers} onChange={set} />
-    </div>
-  );
+  const card = (t: ReadingText) => {
+    const mine = blanks.filter((b) => b.passage === t.id);
+    // RR-475 · a drawn diagram is shown as the picture; its "|" table text stays one click away for screen readers and zoom users
+    const drawn = Boolean(t.imageUrl) && mine.length === 0;
+    return (
+      <div key={t.id} className="rounded-xl border border-almi-bg-peach bg-almi-paper px-4 py-3" data-passage={t.kind ?? t.id}>
+        {t.heading && <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">{t.heading}</p>}
+        {drawn ? (
+          <>
+            <div className="mt-2 overflow-hidden rounded-lg border border-almi-bg-peach bg-white" data-diagram-image="">
+              <Image src={t.imageUrl!} alt={t.imageAlt || "The diagram for these questions"} width={960} height={640} className="h-auto w-full" unoptimized />
+            </div>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs font-semibold text-almi-text-muted underline">Show as a table</summary>
+              <PassageBody body={t.body} blanks={mine} answers={answers} onChange={set} />
+            </details>
+          </>
+        ) : (
+          <PassageBody body={t.body} blanks={mine} answers={answers} onChange={set} />
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -433,11 +571,24 @@ function ReadingComposer({
 }
 
 // ---- Writing: Email (respond to a situation) and Survey (choose + justify) ----
-function WritingComposer({ attemptId, prompt, payload }: { attemptId: string; prompt: string; payload: unknown }) {
-  const { submit, submitting, error } = useSubmit(attemptId);
+/** RR-475 · the task clock of a Writing task, from the server's seconds left; at zero it tells the composer (away or not) */
+function WritingClock({ seconds, onZero }: { seconds: number; onZero: (away: boolean) => void }) {
+  const left = useDeadlineClock(seconds, onZero);
+  return (
+    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${left <= 300 ? "bg-almi-coral/20 text-almi-coral-text" : "bg-almi-bg-peach text-almi-text-muted"}`} data-writing-clock={left}>
+      {left > 0 ? `Time left ${mmss(left)}` : "Time is up"}
+    </span>
+  );
+}
+
+function WritingComposer({ attemptId, prompt, payload, secondsLeft, restartHref }: { attemptId: string; prompt: string; payload: unknown; secondsLeft: number | null; restartHref: string }) {
+  const { submit: send, submitting, error } = useSubmit(attemptId);
+  const draftKey = `celpip:draft:${attemptId}`;
   const [text, setText] = useState("");
-  // RR-452: the mock's Writing clock reached zero: what has been written is submitted (an empty box is left unscored)
-  useTimeUp(() => { if (!submitting && text.trim()) void submit({ text }); });
+  const [choice, setChoice] = useState<"A" | "B" | null>(null);
+  const [needChoice, setNeedChoice] = useState(false);
+  // "writing" → the clock runs; "over" → it reached zero with the learner here; "away" → it ran out while they were away
+  const [stage, setStage] = useState<"writing" | "over" | "away">(secondsLeft === 0 ? "away" : "writing");
   const p = payload as {
     // Email
     situation?: string;
@@ -449,21 +600,77 @@ function WritingComposer({ attemptId, prompt, payload }: { attemptId: string; pr
     wordMin?: number;
     wordMax?: number;
   };
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const isSurvey = !!p.topic;
+  // the draft is kept in this browser, so a reload (or the "away" screen) still has what was written
+  useEffect(() => {
+    const saved = store.get(draftKey);
+    if (!saved) return;
+    const t = setTimeout(() => {
+      try {
+        const d = JSON.parse(saved) as { text?: string; choice?: "A" | "B" | null };
+        if (typeof d.text === "string") setText(d.text);
+        if (d.choice === "A" || d.choice === "B") setChoice(d.choice);
+      } catch { /* an unreadable draft is ignored */ }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [draftKey]);
+  useEffect(() => { if (text || choice) store.set(draftKey, JSON.stringify({ text, choice })); }, [draftKey, text, choice]);
 
+  /** the response sent: the text, the survey choice, and whether the clock (not the learner) submitted it */
+  const submit = (r: { text: string }, timedOut = true) =>
+    send({ ...r, ...(isSurvey && choice ? { choice } : {}), ...(timedOut ? { timedOut: true } : {}) }).then((ok) => { if (ok) store.del(draftKey); return ok; });
+  // RR-452: the mock's Writing clock reached zero: what has been written is submitted (an empty box is left unscored)
+  useTimeUp(() => { if (!submitting && text.trim()) void submit({ text }); });
+  const words = countWords(text);
+
+  function onSubmit() {
+    if (isSurvey && !choice) { setNeedChoice(true); return; } // RR-475: the survey choice is required before submit
+    void submit({ text }, false);
+  }
+  function onClockZero(away: boolean) {
+    if (away) { setStage("away"); return; }
+    setStage("over");
+    if (!submitting && text.trim()) void submit({ text });
+  }
+
+  if (stage === "away") {
+    return (
+      <div className="space-y-5">
+        <p className="text-sm text-almi-text">{prompt}</p>
+        <AwayScreen
+          onResults={text.trim() ? () => void submit({ text }) : undefined}
+          resultsNote={text.trim() ? `You had written ${words} words. "See your results" submits them as they are.` : "Nothing was written, so there is nothing to score."}
+          restartHref={restartHref}
+          busy={submitting}
+        />
+        {error && <p className="text-sm font-medium text-almi-coral-text">{error}</p>}
+      </div>
+    );
+  }
+
+  const over = stage === "over";
   return (
     <div className="space-y-5">
-      <p className="text-sm text-almi-text">{prompt}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-almi-text">{prompt}</p>
+        {secondsLeft !== null && <WritingClock seconds={secondsLeft} onZero={onClockZero} />}
+      </div>
       <div className="rounded-xl border border-almi-bg-peach bg-almi-paper p-4">
         {isSurvey ? (
           <>
             <p className="text-xs font-bold uppercase tracking-wider text-almi-text-muted">Survey topic</p>
             <p className="mt-1 text-sm text-almi-text">{p.topic}</p>
-            <ul className="mt-3 space-y-1 text-sm text-almi-text">
-              {p.optionA && <li><span className="font-semibold">Option A:</span> {p.optionA}</li>}
-              {p.optionB && <li><span className="font-semibold">Option B:</span> {p.optionB}</li>}
-            </ul>
+            {/* RR-475 · the explicit Option A / Option B choice, as on the real test; required before submit */}
+            <fieldset className="mt-3 space-y-2" data-survey-choice="">
+              <legend className="text-xs font-bold uppercase tracking-wider text-almi-text-muted">Choose one option</legend>
+              {(["A", "B"] as const).map((k) => (
+                <label key={k} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${choice === k ? "border-almi-coral bg-almi-coral/5" : "border-almi-bg-peach"}`}>
+                  <input type="radio" name={`survey-${attemptId}`} value={k} checked={choice === k} disabled={over} onChange={() => { setChoice(k); setNeedChoice(false); }} className="mt-1" />
+                  <span><span className="font-semibold">Option {k}:</span> {k === "A" ? p.optionA : p.optionB}</span>
+                </label>
+              ))}
+            </fieldset>
+            {needChoice && <p className="mt-2 text-sm font-medium text-almi-coral-text">Choose Option A or Option B before you submit.</p>}
           </>
         ) : (
           p.situation && (
@@ -478,16 +685,23 @@ function WritingComposer({ attemptId, prompt, payload }: { attemptId: string; pr
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
+        readOnly={over}
         rows={12}
         className="w-full rounded-xl border border-almi-bg-peach bg-almi-bg px-4 py-3 text-sm"
-        placeholder={isSurvey ? "Choose an option and justify it…" : "Write your email here…"}
+        placeholder={isSurvey ? "Explain why you chose your option…" : "Write your email here…"}
       />
-      <p className="text-xs text-almi-text-muted">
-        {words} words{p.wordMin ? ` · CELPIP expects ${p.wordMin}–${p.wordMax ?? p.wordMin}` : ""}. You&apos;ll get
+      <p className="text-xs text-almi-text-muted" data-word-count={words} title={WORD_RULE}>
+        <span className={p.wordMin && (words < p.wordMin || (p.wordMax && words > p.wordMax)) ? "font-semibold text-almi-accent-deep" : "font-semibold text-almi-teal-text"}>{words} words</span>
+        {p.wordMin ? ` · CELPIP expects ${p.wordMin}–${p.wordMax ?? p.wordMin}` : ""}. You&apos;ll get
         honest feedback against the four CELPIP writing criteria.
       </p>
+      {over && !submitting && !text.trim() && (
+        <p className="rounded-xl border border-almi-coral/40 bg-almi-coral/5 px-4 py-3 text-sm text-almi-coral-text">
+          Time is up. Nothing was written, so there is nothing to score. <a href={restartHref} className="font-semibold underline">Start again</a>
+        </p>
+      )}
       {error && <p className="text-sm font-medium text-almi-coral-text">{error}</p>}
-      <button type="button" onClick={() => submit({ text })} disabled={submitting} className={SUBMIT_BTN}>
+      <button type="button" onClick={onSubmit} disabled={submitting || (over && !text.trim())} className={SUBMIT_BTN}>
         {submitting ? "Submitting…" : isSurvey ? "Submit response" : "Submit email"}
       </button>
     </div>
@@ -522,7 +736,6 @@ function useCountdown(seconds: number, running: boolean, onDone: () => void) {
 }
 /** the stored Part 1 / Part 2 texts start mid-sentence ("choose Option A, …"): shown with a capital first letter */
 const capFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 // ---- RR-418 · Speaking Task 5, screen 1 of 2: choose Option A or B. No recording here. ----
 function ChooseScreen({ text, seconds, onChosen }: { text: string; seconds: number; onChosen: (c: "A" | "B" | null) => void }) {
@@ -545,237 +758,304 @@ function ChooseScreen({ text, seconds, onChosen }: { text: string; seconds: numb
   );
 }
 
-function PrepClock({ seconds }: { seconds: number }) {
-  const [over, setOver] = useState(false);
-  const left = useCountdown(seconds, !over, () => setOver(true));
+// ---- Speaking: prep countdown → recording starts by itself → speak countdown stops it → Whisper → AI grade ----
+type SpeakingPayload = {
+  taskPrompt?: string;
+  prepSeconds?: number;
+  speakSeconds?: number;
+  imageUrl?: string;
+  imageAlt?: string;
+  chooseSeconds?: number;
+  part1?: string;
+  part2?: string;
+  thirdOption?: string;
+};
+type SpeakStage = "ready" | "choose" | "prep" | "speak" | "recorded" | "away" | "typed";
+
+/** RR-475 · the picture of a Speaking task, as on the real test. Its description is reachable only behind a small disclosure. */
+function TaskPicture({ p }: { p: SpeakingPayload }) {
+  if (p.imageUrl) {
+    return (
+      <div className="mt-3" data-task-picture="">
+        <div className="overflow-hidden rounded-lg border border-almi-bg-peach bg-white">
+          <Image src={p.imageUrl} alt="The picture for this task (a description is available below)" width={960} height={640} className="h-auto w-full object-cover" unoptimized />
+        </div>
+        {p.imageAlt && (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs font-semibold text-almi-text-muted underline">Can&apos;t see the picture? Read a description</summary>
+            <p className="mt-1 text-sm italic text-almi-text">{p.imageAlt}</p>
+          </details>
+        )}
+      </div>
+    );
+  }
+  // No artwork: present the scene as a text description so the task is fully usable. The grader is given the same description.
+  return p.imageAlt ? (
+    <div className="mt-3 rounded-lg border border-dashed border-almi-bg-peach bg-almi-bg/40 p-3">
+      <p className="text-xs font-bold uppercase tracking-wider text-almi-text-muted">The scene</p>
+      <p className="mt-1 text-sm italic text-almi-text">{p.imageAlt}</p>
+    </div>
+  ) : null;
+}
+
+/** RR-475 · the PREP countdown (deadline-based). At zero the parent starts recording; away at zero → the ask-first screen. */
+function PrepStage({ seconds, onZero }: { seconds: number; onZero: (away: boolean) => void }) {
+  const left = useDeadlineClock(seconds, onZero);
   return (
-    <p className="text-xs font-semibold text-almi-text-muted" data-prep={seconds}>
-      {over ? "Preparation time is over — start speaking." : `Prepare: ${mmss(left)}`}
-    </p>
+    <div className="flex items-center gap-3" data-stage="prep" data-prep={seconds}>
+      <span className="rounded-full bg-almi-accent/15 px-3 py-1 text-sm font-semibold text-almi-accent-deep">Preparation {mmss(left)}</span>
+      <span className="text-xs text-almi-text-muted">Recording starts by itself when preparation time ends.</span>
+    </div>
   );
 }
 
-// ---- Speaking: read the prompt (+ optional image) → record → Whisper → AI grade ----
-function SpeakingComposer({ attemptId, prompt, payload }: { attemptId: string; prompt: string; payload: unknown }) {
-  const p = payload as {
-    taskPrompt?: string;
-    prepSeconds?: number;
-    speakSeconds?: number;
-    imageUrl?: string;
-    imageAlt?: string;
-    chooseSeconds?: number;
-    part1?: string;
-    part2?: string;
-    thirdOption?: string;
-  };
-  const twoScreens = Boolean(p.part1 && p.part2 && p.chooseSeconds);
-  const [choice, setChoice] = useState<"A" | "B" | null | undefined>(undefined);
-  if (twoScreens && choice === undefined) return <ChooseScreen text={p.part1!} seconds={p.chooseSeconds!} onChosen={(c) => setChoice(c)} />;
-  return <SpeakingRecorder attemptId={attemptId} prompt={prompt} payload={p} screen2={twoScreens ? { text: p.part2!, choice: choice ?? null } : null} />;
+/** RR-475 · the SPEAK countdown (deadline-based). At zero the parent stops the recording at the limit. */
+function SpeakStage({ seconds, onZero, onFinish }: { seconds: number; onZero: (away: boolean) => void; onFinish: () => void }) {
+  const left = useDeadlineClock(seconds, onZero);
+  return (
+    <div className="flex items-center gap-3" data-stage="speak" data-speak={seconds}>
+      <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-almi-coral" aria-hidden />
+      <span className="text-sm font-semibold text-almi-ink">Recording · {mmss(left)} left</span>
+      <button type="button" onClick={onFinish} className="ml-auto inline-flex min-h-[40px] items-center rounded-full border border-almi-ink/15 bg-almi-paper px-4 py-2 text-sm font-semibold text-almi-ink hover:border-almi-coral">
+        ■ Finish now
+      </button>
+    </div>
+  );
 }
 
-function SpeakingRecorder({ attemptId, prompt, payload, screen2 }: { attemptId: string; prompt: string; payload: unknown; screen2: { text: string; choice: "A" | "B" | null } | null }) {
+function SpeakingComposer({ attemptId, prompt, payload, restartHref }: { attemptId: string; prompt: string; payload: unknown; restartHref: string }) {
   const router = useRouter();
-  const p = payload as {
-    taskPrompt?: string;
-    prepSeconds?: number;
-    speakSeconds?: number;
-    imageUrl?: string;
-    imageAlt?: string;
-  };
-  const cap = p.speakSeconds ?? 90;
+  const p = (payload ?? {}) as SpeakingPayload;
+  const twoScreens = Boolean(p.part1 && p.part2 && p.chooseSeconds);
+  const prepSeconds = p.prepSeconds ?? (twoScreens ? 60 : 30);
+  const speakSeconds = p.speakSeconds ?? 60;
+  const stageKey = `celpip:speaking:${attemptId}`;
   const startedAt = useState(() => Date.now())[0];
 
-  const [phase, setPhase] = useState<"idle" | "recording" | "recorded" | "submitting">("idle");
-  const [secs, setSecs] = useState(0);
+  const [stage, setStage] = useState<SpeakStage>("ready");
+  const [choice, setChoice] = useState<"A" | "B" | null>(null);
+  const [awayWhy, setAwayWhy] = useState<"ran-out" | "left">("ran-out");
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
-  const [showType, setShowType] = useState(false);
+  const [recordedSec, setRecordedSec] = useState(0);
 
+  const streamRef = useRef<MediaStream | null>(null);
+  const ctxRef = useRef<AudioContext | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const blobRef = useRef<Blob | null>(null);
-  const durationRef = useRef(0);
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const meterRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const trackerRef = useRef<ReturnType<typeof createPauseTracker> | null>(null);
+  const recStartRef = useRef(0);
+  const metricsRef = useRef({ durationSec: 0, longestPauseSec: 0, spokeUntilSec: 0 });
+  const awayAtEndRef = useRef(false);
 
-  function stopTick() {
-    if (tickRef.current) clearInterval(tickRef.current);
-    tickRef.current = null;
-  }
+  // a task left while its clock was running (reload or closed tab) cannot be resumed: the recording is gone. Ask first.
+  useEffect(() => {
+    const saved = store.get(stageKey);
+    if (!saved) return;
+    let why: "ran-out" | "left" = "left";
+    try {
+      const s = JSON.parse(saved) as { deadline?: number };
+      if (typeof s.deadline === "number" && s.deadline <= nowMs()) why = "ran-out";
+    } catch { /* unreadable: treat as left */ }
+    const t = setTimeout(() => { setAwayWhy(why); setStage("away"); }, 0);
+    return () => clearTimeout(t);
+  }, [stageKey]);
 
-  async function startRecording() {
+  const release = () => {
+    if (meterRef.current) clearInterval(meterRef.current);
+    meterRef.current = null;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    void ctxRef.current?.close().catch(() => undefined);
+    ctxRef.current = null;
+  };
+  useEffect(() => () => release(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** "Start task": the microphone is opened now (a click, so the browser may ask), then the clock runs without stopping */
+  async function startTask() {
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
-      recorderRef.current = rec;
-      chunksRef.current = [];
-      rec.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      rec.onstop = () => {
-        blobRef.current = new Blob(chunksRef.current, { type: "audio/webm" });
-        stream.getTracks().forEach((t) => t.stop());
-        stopTick();
-        setPhase("recorded");
-      };
-      rec.start();
-      setSecs(0);
-      setPhase("recording");
-      tickRef.current = setInterval(() => {
-        setSecs((s) => {
-          const next = s + 1;
-          durationRef.current = next;
-          if (next >= cap) stopRecording();
-          return next;
-        });
-      }, 1000);
+      streamRef.current = stream;
+      try {
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (Ctx) { const ctx = new Ctx(); ctxRef.current = ctx; void ctx.resume().catch(() => undefined); }
+      } catch { ctxRef.current = null; } // no Web Audio: the recording still works, only the pause metric is missing
+      if (twoScreens) { setStage("choose"); return; }
+      beginPrep();
     } catch {
       setError("Microphone not available. You can type your response instead.");
-      setShowType(true);
+      setStage("typed");
     }
   }
-
-  function stopRecording() {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
+  function beginPrep() {
+    store.set(stageKey, JSON.stringify({ stage: "prep", deadline: deadlineFrom(prepSeconds + speakSeconds, nowMs()) }));
+    setStage("prep");
+  }
+  function onPrepZero(away: boolean) {
+    if (away) { release(); setAwayWhy("ran-out"); setStage("away"); return; }
+    startRecording();
+  }
+  function startRecording() {
+    const stream = streamRef.current;
+    if (!stream) { setError("Microphone not available. You can type your response instead."); setStage("typed"); return; }
+    const rec = new MediaRecorder(stream);
+    recorderRef.current = rec;
+    chunksRef.current = [];
+    blobRef.current = null;
+    rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+    rec.onstop = () => {
+      blobRef.current = new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" });
+      const durationSec = Math.min(speakSeconds, Math.max(0, (nowMs() - recStartRef.current) / 1000));
+      const r = trackerRef.current?.result() ?? { longestPauseSec: 0, spokeUntilSec: 0 };
+      metricsRef.current = { durationSec, longestPauseSec: r.longestPauseSec, spokeUntilSec: r.spokeUntilSec };
+      setRecordedSec(Math.round(durationSec));
+      store.set(stageKey, JSON.stringify({ stage: "recorded" })); // a reload now loses the recording: "left", not "ran out"
+      release();
+      if (awayAtEndRef.current) { setAwayWhy("ran-out"); setStage("away"); } else setStage("recorded");
+    };
+    // silence detection: the loudness ~20 times a second, into the pause tracker
+    trackerRef.current = createPauseTracker();
+    const ctx = ctxRef.current;
+    if (ctx) {
+      try {
+        const an = ctx.createAnalyser();
+        an.fftSize = 2048;
+        ctx.createMediaStreamSource(stream).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        meterRef.current = setInterval(() => { an.getFloatTimeDomainData(buf); trackerRef.current?.push(rmsOf(buf), nowMs()); }, 50);
+      } catch { /* no analyser: no pause metric */ }
     }
+    recStartRef.current = nowMs();
+    rec.start();
+    store.set(stageKey, JSON.stringify({ stage: "speak", deadline: deadlineFrom(speakSeconds, nowMs()) }));
+    setStage("speak");
+  }
+  function stopRecording(away: boolean) {
+    awayAtEndRef.current = away;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+  }
+  function startAgain() {
+    release();
+    store.del(stageKey);
+    blobRef.current = null;
+    awayAtEndRef.current = false;
+    setChoice(null);
+    setError(null);
+    setStage("ready");
   }
 
-  async function submitAudio() {
+  async function post(body: FormData | string, json: boolean) {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/celpip/submit", { method: "POST", ...(json ? { headers: { "Content-Type": "application/json" } } : {}), body });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setError(data.error ?? "Could not submit. Try again."); setSubmitting(false); return; }
+      store.del(stageKey);
+      router.refresh();
+    } catch {
+      setError("Network error. Try again.");
+      setSubmitting(false);
+    }
+  }
+  function submitAudio() {
     if (!blobRef.current) return;
-    setPhase("submitting");
-    setError(null);
-    try {
-      const form = new FormData();
-      form.append("attemptId", attemptId);
-      form.append("timeSpentSeconds", String(Math.round((Date.now() - startedAt) / 1000)));
-      form.append("durationSeconds", String(durationRef.current));
-      form.append("audio", blobRef.current, "speech.webm");
-      const res = await fetch("/api/celpip/submit", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setError(data.error ?? "Could not submit. Try again.");
-        setPhase("recorded");
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError("Network error. Try again.");
-      setPhase("recorded");
-    }
+    const m = metricsRef.current;
+    const form = new FormData();
+    form.append("attemptId", attemptId);
+    form.append("timeSpentSeconds", String(Math.round((Date.now() - startedAt) / 1000)));
+    form.append("durationSec", String(Math.round(m.durationSec * 10) / 10));
+    form.append("longestPauseSec", String(m.longestPauseSec));
+    form.append("spokeUntilSec", String(m.spokeUntilSec));
+    form.append("audio", blobRef.current, "speech.webm");
+    void post(form, false);
+  }
+  function submitTyped() {
+    void post(JSON.stringify({ attemptId, response: { transcript: typed }, timeSpentSeconds: Math.round((Date.now() - startedAt) / 1000) }), true);
   }
 
-  async function submitTyped() {
-    setPhase("submitting");
-    setError(null);
-    try {
-      const res = await fetch("/api/celpip/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          attemptId,
-          response: { transcript: typed },
-          timeSpentSeconds: Math.round((Date.now() - startedAt) / 1000),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setError(data.error ?? "Could not submit. Try again.");
-        setPhase("idle");
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError("Network error. Try again.");
-      setPhase("idle");
-    }
+  if (stage === "choose") {
+    return <ChooseScreen text={p.part1!} seconds={p.chooseSeconds!} onChosen={(c) => { setChoice(c); beginPrep(); }} />;
+  }
+  if (stage === "away") {
+    const hasRecording = Boolean(blobRef.current);
+    return (
+      <div className="space-y-5">
+        <p className="text-sm text-almi-text">{prompt}</p>
+        {awayWhy === "ran-out" ? (
+          <AwayScreen
+            onResults={hasRecording ? submitAudio : undefined}
+            resultsNote={hasRecording ? `Your recording (${recordedSec} s) was kept. "See your results" sends it for feedback.` : "Nothing was recorded, so there is nothing to score."}
+            onRestart={startAgain}
+            busy={submitting}
+          />
+        ) : (
+          <div className="rounded-2xl border border-almi-coral/40 bg-almi-coral/5 p-5" data-away="">
+            <p className="text-base font-semibold text-almi-ink">You left this task while its clock was running.</p>
+            <p className="mt-1 text-sm text-almi-text">The recording was not kept. Start the task again when you are ready.</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button type="button" onClick={startAgain} className={SUBMIT_BTN}>Start again</button>
+              <a href={restartHref} className={SECOND_BTN}>Choose another task</a>
+            </div>
+          </div>
+        )}
+        {error && <p className="text-sm font-medium text-almi-coral-text">{error}</p>}
+      </div>
+    );
   }
 
-  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
-  const ss = String(secs % 60).padStart(2, "0");
-
+  const showTask = stage !== "ready" && stage !== "typed";
   return (
     <div className="space-y-5">
       <p className="text-sm text-almi-text">{prompt}</p>
-      <div className="rounded-xl border border-almi-bg-peach bg-almi-paper p-4" data-screen={screen2 ? "speak" : undefined}>
-        {screen2 ? (
+      <div className="rounded-xl border border-almi-bg-peach bg-almi-paper p-4" data-screen={twoScreens ? "speak" : undefined}>
+        {twoScreens && showTask ? (
           <>
             <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">Part 2 of 2 · Persuade</p>
-            <p className="mt-1 text-sm font-semibold text-almi-ink">{screen2.choice ? `You chose Option ${screen2.choice}.` : "You did not choose in time: pick the option you prefer now."}</p>
-            <p className="mt-2 text-sm text-almi-text">{capFirst(screen2.text)}</p>
-            <div className="mt-2"><PrepClock seconds={p.prepSeconds ?? 60} /></div>
+            <p className="mt-1 text-sm font-semibold text-almi-ink">{choice ? `You chose Option ${choice}.` : "You did not choose in time: pick the option you prefer now."}</p>
+            <p className="mt-2 text-sm text-almi-text">{capFirst(p.part2!)}</p>
           </>
         ) : (
-          p.taskPrompt && <p className="text-sm text-almi-text">{p.taskPrompt}</p>
+          (showTask || stage === "typed") && p.taskPrompt && <p className="text-sm text-almi-text">{p.taskPrompt}</p>
         )}
-        {p.imageUrl ? (
-          <div className="mt-3 overflow-hidden rounded-lg border border-almi-bg-peach">
-            <Image
-              src={p.imageUrl}
-              alt={p.imageAlt ?? "Speaking task image"}
-              width={640}
-              height={420}
-              className="h-auto w-full object-cover"
-              unoptimized
-            />
-          </div>
-        ) : (
-          p.imageAlt && (
-            // No artwork yet: present the scene as a text description so the task
-            // is fully usable. The grader is given the same description as context.
-            <div className="mt-3 rounded-lg border border-dashed border-almi-bg-peach bg-almi-bg/40 p-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-almi-text-muted">The scene</p>
-              <p className="mt-1 text-sm italic text-almi-text">{p.imageAlt}</p>
-            </div>
-          )
+        {(showTask || stage === "typed") && <TaskPicture p={p} />}
+        {stage === "ready" && (
+          <p className="text-sm text-almi-text">
+            {twoScreens ? `First you have ${p.chooseSeconds} seconds to choose an option (no recording). Then ` : ""}
+            you have {prepSeconds} seconds to prepare and {speakSeconds} seconds to speak, like the real test. The task appears when you start;
+            recording starts by itself when preparation time ends and stops at the time limit.
+          </p>
         )}
-        <p className="mt-3 text-xs text-almi-text-muted">
-          {p.prepSeconds ? `About ${p.prepSeconds}s to prepare, ` : ""}up to {Math.round(cap / 60) || 1} min to
-          speak — like the real test.
-        </p>
       </div>
 
       <p className="text-xs text-almi-text-muted">
-        Speak your answer aloud. We transcribe what you say and grade the words only — never your
-        accent or audio.
+        We transcribe what you say and grade the words only — never your accent or audio. While you speak, the app also measures your
+        pauses (from loudness only) for your delivery feedback.
       </p>
 
-      {!showType && (
+      {stage !== "typed" && (
         <div className="rounded-xl border border-almi-teal/30 bg-almi-teal/5 px-4 py-4">
-          {phase === "idle" && (
-            <button type="button" onClick={startRecording} className={SUBMIT_BTN}>
-              ● Start recording
-            </button>
+          {stage === "ready" && (
+            <button type="button" onClick={startTask} className={SUBMIT_BTN}>● Start task</button>
           )}
-          {phase === "recording" && (
-            <div className="flex items-center gap-3">
-              <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-almi-coral" aria-hidden />
-              <span className="text-sm font-semibold text-almi-ink">Recording {mm}:{ss}</span>
-              <button
-                type="button"
-                onClick={stopRecording}
-                className="ml-auto inline-flex min-h-[40px] items-center rounded-full border border-almi-ink/15 bg-almi-paper px-4 py-2 text-sm font-semibold text-almi-ink hover:border-almi-coral"
-              >
-                ■ Stop
-              </button>
-            </div>
-          )}
-          {(phase === "recorded" || phase === "submitting") && (
+          {stage === "prep" && <PrepStage key="prep" seconds={prepSeconds} onZero={onPrepZero} />}
+          {stage === "speak" && <SpeakStage key="speak" seconds={speakSeconds} onZero={(away) => stopRecording(away)} onFinish={() => stopRecording(false)} />}
+          {stage === "recorded" && (
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm text-almi-text">Recorded {mm}:{ss}.</span>
-              <button type="button" onClick={() => setPhase("idle")} className="text-sm font-semibold text-almi-text-muted underline">
-                Re-record
-              </button>
-              <button type="button" onClick={submitAudio} disabled={phase === "submitting"} className={`ml-auto ${SUBMIT_BTN}`}>
-                {phase === "submitting" ? "Transcribing & grading…" : "Submit response →"}
+              <span className="text-sm text-almi-text">Recorded {mmss(recordedSec)}.</span>
+              <button type="button" onClick={submitAudio} disabled={submitting} className={`ml-auto ${SUBMIT_BTN}`}>
+                {submitting ? "Transcribing & grading…" : "Submit response →"}
               </button>
             </div>
           )}
         </div>
       )}
 
-      {showType && (
+      {stage === "typed" && (
         <div className="space-y-3">
           <textarea
             value={typed}
@@ -784,14 +1064,15 @@ function SpeakingRecorder({ attemptId, prompt, payload, screen2 }: { attemptId: 
             className="w-full rounded-xl border border-almi-bg-peach bg-almi-bg px-4 py-3 text-sm"
             placeholder="Type a transcript of your spoken response…"
           />
-          <button type="button" onClick={submitTyped} disabled={phase === "submitting"} className={SUBMIT_BTN}>
-            {phase === "submitting" ? "Grading…" : "Submit transcript"}
+          <p className="text-xs text-almi-text-muted" data-word-count={countWords(typed)}>{countWords(typed)} words</p>
+          <button type="button" onClick={submitTyped} disabled={submitting || !typed.trim()} className={SUBMIT_BTN}>
+            {submitting ? "Grading…" : "Submit transcript"}
           </button>
         </div>
       )}
 
-      {!showType && phase === "idle" && (
-        <button type="button" onClick={() => setShowType(true)} className="text-xs font-semibold text-almi-text-muted underline">
+      {stage === "ready" && (
+        <button type="button" onClick={() => setStage("typed")} className="text-xs font-semibold text-almi-text-muted underline">
           No microphone? Type your response instead
         </button>
       )}
@@ -801,12 +1082,17 @@ function SpeakingRecorder({ attemptId, prompt, payload, screen2 }: { attemptId: 
   );
 }
 
+/** the practice page of a task type (the registry's slug rule: LISTENING_NEWS → listening-news) */
+const practiceHref = (taskType: CelpipTaskType) => `/practice/${taskType.toLowerCase().replace(/_/g, "-")}`;
+
 export function CelpipComposer({
   attemptId,
   taskType,
   prompt,
   payload,
   audioUrl,
+  secondsLeft = null,
+  restartHref,
 }: {
   attemptId: string;
   taskType: CelpipTaskType;
@@ -814,12 +1100,17 @@ export function CelpipComposer({
   payload: unknown;
   /** Pre-rendered Listening clip, or null when none is stored yet. */
   audioUrl: string | null;
+  /** RR-475 · a Writing task's clock: seconds left, computed on the server from the attempt's startedAt (null = untimed) */
+  secondsLeft?: number | null;
+  /** RR-475 · where "Start again" leads (the task page, the mock page or the full-test page) */
+  restartHref?: string;
 }) {
+  const again = restartHref ?? practiceHref(taskType);
   if (taskType.startsWith("WRITING")) {
-    return <WritingComposer attemptId={attemptId} prompt={prompt} payload={payload} />;
+    return <WritingComposer attemptId={attemptId} prompt={prompt} payload={payload} secondsLeft={secondsLeft} restartHref={again} />;
   }
   if (taskType.startsWith("SPEAKING")) {
-    return <SpeakingComposer attemptId={attemptId} prompt={prompt} payload={payload} />;
+    return <SpeakingComposer attemptId={attemptId} prompt={prompt} payload={payload} restartHref={again} />;
   }
   if (taskType.startsWith("LISTENING")) {
     return <ListeningComposer attemptId={attemptId} prompt={prompt} payload={payload} audioUrl={audioUrl} />;
