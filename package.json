@@ -10,7 +10,7 @@
     "verify:rr452": "tsx scripts/rr452/rr452.test.ts",
     "gate:rr457": "node scripts/gates/rr457-celpip-clock.mjs",
     "verify:rr457": "tsx scripts/rr457/rr457.test.ts",
-    "build": "node scripts/gates/rr400-health-gate.mjs && node scripts/gates/rr452-celpip.mjs && node scripts/gates/rr457-celpip-clock.mjs && npm run gate:fork-hygiene && prisma generate && prisma migrate deploy && npm run verify:listening-speakers && npm run verify:listening-audio-source && npm run verify:sitemap && npm run verify:content && next build && npm run seed:prod",
+    "build": "node scripts/gates/rr400-health-gate.mjs && node scripts/gates/rr452-celpip.mjs && node scripts/gates/rr457-celpip-clock.mjs && npm run gate:fork-hygiene && prisma generate && prisma migrate deploy && npm run verify:listening-speakers && npm run verify:listening-audio-source && npm run verify:sitemap && npm run verify:content && npm run gate:rr475-content && next build && npm run seed:prod",
     "gate:fork-hygiene": "node scripts/fork-hygiene-gate.mjs",
     "verify:free-window": "tsx scripts/verify-free-window.test.ts",
     "verify:spend-gate": "tsx scripts/verify-spend-gate.ts",
@@ -36,7 +36,11 @@
     "seed:writing": "tsx scripts/seed/writing.ts",
     "seed:speaking": "tsx scripts/seed/speaking.ts",
     "seed:all": "npm run seed:listening && npm run seed:reading && npm run seed:writing && npm run seed:speaking",
-    "seed:append": "tsx scripts/seed/append.ts"
+    "seed:append": "tsx scripts/seed/append.ts",
+    "gate:rr475-content": "tsx scripts/gates/rr475-content.ts",
+    "gate:rr475-content:self-test": "tsx scripts/gates/rr475-content.ts --red=all",
+    "verify:rr475": "tsx scripts/factory/rr475/rr475.test.ts",
+    "verify:rr475:local-pg": "tsx scripts/factory/rr475/rr475-local-pg.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.91.1",

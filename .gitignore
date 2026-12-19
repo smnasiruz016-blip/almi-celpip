@@ -19,3 +19,4 @@ scripts/_tmp/
 
 # RR-418 local work files (jobs, render logs, demo database)
 scripts/factory/rr418/_work/
+scripts/factory/rr475/_work/
