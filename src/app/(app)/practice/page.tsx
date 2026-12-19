@@ -70,6 +70,12 @@ export default async function PracticePage() {
       {/* RR-475: counted from the database, cached for an hour; nothing when the database is unreachable */}
       <BankCounts counts={counts} />
 
+      <p className="text-sm text-almi-text">
+        <Link href="/study-plan" className="font-semibold text-almi-coral-text hover:underline">Make a study plan for your test date →</Link>
+        {" · "}
+        <Link href="/lessons" className="font-semibold text-almi-coral-text hover:underline">Strategy lessons for every task</Link>
+      </p>
+
       {SUBTEST_ORDER.map((subTest) => {
         const group = tasks.filter((t) => t.subTest === subTest);
         if (group.length === 0) return null;
