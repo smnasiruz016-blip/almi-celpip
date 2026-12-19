@@ -71,7 +71,7 @@ export default function ScoresPage() {
         </table>
         <p className="mt-3 text-sm text-almi-text">{OLDER_M_NOTE}</p>
         <p className="mt-2 text-sm text-almi-text">
-          Writing and Speaking on the real test are rated by trained human raters. Listening and Reading are
+          On the real test, Paragon says Writing and Speaking are each rated by at least three certified raters. Listening and Reading are
           scored by counting correct answers; a wrong answer costs nothing beyond the missed mark.
         </p>
       </section>
