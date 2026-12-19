@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { getAnthropicClient, recordCost } from "@/lib/ai/anthropic-client";
 import { MODELS } from "@/lib/ai/models";
+import { countWords } from "@/lib/celpip/words";
 
 export const speakingPayloadSchema = z.object({
   taskPrompt: z.string(),
@@ -36,6 +37,9 @@ export const speakingFeedbackSchema = z.object({
   strengths: z.array(z.string()),
   improvements: z.array(z.string()),
   overallComment: z.string(),
+  // RR-475 · the learner's own answer rewritten about one CELPIP level higher, keeping their ideas (same AI call, same model).
+  // Optional in the parse so an older stored feedback, or a reply without it, still shows its scores.
+  revised: z.string().optional(),
 });
 export type SpeakingFeedback = z.infer<typeof speakingFeedbackSchema>;
 
@@ -80,8 +84,13 @@ Return ONLY a JSON object, no prose around it, with exactly these keys:
   "taskFulfillment": "strong" | "adequate" | "limited",
   "strengths": string[],        // 1-3 short, specific
   "improvements": string[],     // 1-3 short, specific, actionable
-  "overallComment": string      // one or two honest sentences
-}`;
+  "overallComment": string,     // one or two honest sentences
+  "revised": string             // the candidate's OWN answer rewritten to about one CELPIP level higher (see below)
+}
+
+"revised": rewrite the candidate's own spoken answer so it would rate about one level higher, as words they could say in the same
+speaking time. Keep their ideas, their choice, their order and their point of view; do not add new arguments or facts. Remove filler
+words, fix errors, improve word choice, connectors and the development of their points. Plain text, spoken style.`;
 
 function extractJson(text: string): unknown {
   const start = text.indexOf("{");
@@ -90,10 +99,6 @@ function extractJson(text: string): unknown {
     throw new Error("No JSON object found in model output");
   }
   return JSON.parse(text.slice(start, end + 1));
-}
-
-function wordCount(s: string): number {
-  return s.trim() ? s.trim().split(/\s+/).length : 0;
 }
 
 /** Evaluate a CELPIP speaking transcript against the four criteria with Claude
@@ -106,7 +111,7 @@ export async function evaluateSpeaking(input: {
   userId: string;
 }): Promise<AiScore> {
   const { payload, response, userId } = input;
-  const words = wordCount(response.transcript);
+  const words = countWords(response.transcript);
 
   // Image tasks (Describe a Scene, Unusual Situation) have no real image here, so
   // the rater is given the scene description (imageAlt) as loose context and told
@@ -131,7 +136,8 @@ Assess the response against the four criteria and return the JSON object.`;
   try {
     const msg = await client.messages.create({
       model: MODELS.SONNET,
-      max_tokens: 700,
+      // RR-475: 700 → 1200, room for "revised" (a 60–90 s answer rewritten ≈ 200–350 tokens) on top of the ≈ 300–400 tokens of scores
+      max_tokens: 1200,
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userMessage }],
     });

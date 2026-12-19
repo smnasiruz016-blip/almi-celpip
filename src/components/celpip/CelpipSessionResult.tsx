@@ -48,7 +48,8 @@ export function CelpipSessionResult({
 
       <div className="space-y-3">
         {touched.map((s) => (
-          <ClbEstimate key={s} label={SUBTEST_LABEL[s]} estimate={estimates[s]} />
+          // RR-475 · Writing and Speaking are scored by AI: labelled as an estimate, never an official score
+          <ClbEstimate key={s} label={s === "WRITING" || s === "SPEAKING" ? `${SUBTEST_LABEL[s]} · Estimated by AI · not an official CELPIP score` : SUBTEST_LABEL[s]} estimate={estimates[s]} />
         ))}
       </div>
 

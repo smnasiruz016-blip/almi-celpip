@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { getAnthropicClient, recordCost } from "@/lib/ai/anthropic-client";
 import { MODELS } from "@/lib/ai/models";
+import { countWords } from "@/lib/celpip/words";
 
 export const writingEmailPayloadSchema = z.object({
   situation: z.string(),
@@ -25,8 +26,21 @@ export const writingSurveyPayloadSchema = z.object({
   wordMin: z.number().int().nonnegative(),
   wordMax: z.number().int().nonnegative(),
 });
-export const writingResponseSchema = z.object({ text: z.string() });
+// RR-475 · Task 2 (survey): the learner's explicit Option A / Option B choice rides with the text. It is required before submit
+// (surveyChoiceMissing, checked by the submit route before any AI call); only a time-up submit may arrive without one (timedOut).
+export const writingResponseSchema = z.object({
+  text: z.string(),
+  choice: z.enum(["A", "B"]).optional(),
+  timedOut: z.boolean().optional(),
+});
 export type WritingResponse = z.infer<typeof writingResponseSchema>;
+
+/** true when a survey answer is submitted without the Option A / B choice (and not by the clock reaching zero) */
+export function surveyChoiceMissing(taskType: string, response: unknown): boolean {
+  if (taskType !== "WRITING_SURVEY") return false;
+  const r = (response ?? {}) as { choice?: unknown; timedOut?: unknown };
+  return r.choice !== "A" && r.choice !== "B" && r.timedOut !== true;
+}
 
 const TRAIT = z.enum(["strong", "adequate", "limited"]);
 
@@ -39,6 +53,9 @@ export const writingFeedbackSchema = z.object({
   strengths: z.array(z.string()),
   improvements: z.array(z.string()),
   overallComment: z.string(),
+  // RR-475 · the learner's own answer rewritten about one CELPIP level higher, keeping their ideas (same AI call, same model).
+  // Optional in the parse so an older stored feedback, or a reply without it, still shows its scores.
+  revised: z.string().optional(),
 });
 export type WritingFeedback = z.infer<typeof writingFeedbackSchema>;
 
@@ -81,8 +98,13 @@ Return ONLY a JSON object, no prose around it, with exactly these keys:
   "taskFulfillment": "strong" | "adequate" | "limited",
   "strengths": string[],        // 1-3 short, specific
   "improvements": string[],     // 1-3 short, specific, actionable
-  "overallComment": string      // one or two honest sentences
-}`;
+  "overallComment": string,     // one or two honest sentences
+  "revised": string             // the candidate's OWN response rewritten to about one CELPIP level higher (see below)
+}
+
+"revised": rewrite the candidate's own response so it would rate about one level higher. Keep their ideas, their choice (for a survey),
+their order and their point of view; do not add new arguments or facts. Fix errors, improve word choice, connectors, paragraphing and the
+development of their points, and keep it within the expected word range. Plain text; separate paragraphs with a blank line.`;
 
 function extractJson(text: string): unknown {
   const start = text.indexOf("{");
@@ -91,10 +113,6 @@ function extractJson(text: string): unknown {
     throw new Error("No JSON object found in model output");
   }
   return JSON.parse(text.slice(start, end + 1));
-}
-
-function wordCount(s: string): number {
-  return s.trim() ? s.trim().split(/\s+/).length : 0;
 }
 
 type EmailPayload = z.infer<typeof writingEmailPayloadSchema>;
@@ -142,11 +160,19 @@ export async function evaluateWriting(input: {
   userId: string;
 }): Promise<AiScore> {
   const { taskType, payload, response, userId } = input;
-  const words = wordCount(response.text);
+  const words = countWords(response.text);
   const ctx = taskContext(taskType, payload);
+  // RR-475 · the survey choice the learner marked, so the rater judges the answer against the option actually chosen
+  const sp = payload as SurveyPayload;
+  const choiceLine =
+    taskType !== "WRITING_SURVEY"
+      ? ""
+      : response.choice
+        ? `\nTHE CANDIDATE CHOSE: Option ${response.choice} (${response.choice === "A" ? sp.optionA : sp.optionB}).`
+        : "\nThe candidate's time ran out before they marked Option A or Option B; judge the choice from their text.";
 
   const userMessage = `CELPIP Writing — ${ctx.kind}. The candidate wrote ${words} words.
-${ctx.body}
+${ctx.body}${choiceLine}
 
 CANDIDATE'S RESPONSE:
 ${response.text}
@@ -160,7 +186,8 @@ Assess the response against the four criteria and return the JSON object.`;
   try {
     const msg = await client.messages.create({
       model: MODELS.SONNET,
-      max_tokens: 700,
+      // RR-475: 700 → 1200, room for "revised" (a 150–200-word rewrite ≈ 300–400 tokens) on top of the ≈ 300–400 tokens of scores
+      max_tokens: 1200,
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: userMessage }],
     });

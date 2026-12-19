@@ -52,6 +52,15 @@ const fullTestOf = (p: Record<string, unknown>) => {
   return f && typeof f.test === "string" ? { fullTest: { test: f.test, part: Number(f.part), parts: Number(f.parts), title: String(f.title ?? "") } } : {};
 };
 
+// RR-475 · two more fields may cross, both pictures for the learner, neither a key nor the transcript:
+//   - Listening Part 5's still `scene` { text, imageUrl, imageAlt } (strings only; the scene text describes the setting, not the talk);
+//   - a Reading passage's `imageUrl` / `imageAlt` (the drawn diagram).
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const sceneOf = (p: Record<string, unknown>) => {
+  const s = p.scene as { text?: unknown; imageUrl?: unknown; imageAlt?: unknown } | undefined;
+  return s && typeof s === "object" && str(s.imageUrl) ? { scene: { text: str(s.text), imageUrl: str(s.imageUrl), imageAlt: str(s.imageAlt) } } : {};
+};
+
 export function sanitizePayload(taskType: CelpipTaskType, payload: unknown): unknown {
   const p = (payload ?? {}) as Record<string, unknown>;
   if (taskType.startsWith("LISTENING")) {
@@ -62,14 +71,18 @@ export function sanitizePayload(taskType: CelpipTaskType, payload: unknown): unk
       questions: questions.map(pick),
       ...(sections ? { sections: sections.map((s) => ({ id: s.id, label: s.label, audioUrl: s.audioUrl, audioDurationSec: s.audioDurationSec ?? null })) } : {}),
       ...(typeof p.note === "string" ? { note: p.note } : {}),
+      ...sceneOf(p),
       ...fullTestOf(p),
     };
   }
   if (taskType.startsWith("READING")) {
     const questions = (p.questions as Q[] | undefined) ?? [];
-    const passages = (p.passages as { id: string; heading?: string; body: string; kind?: string }[] | undefined) ?? [];
+    const passages = (p.passages as { id: string; heading?: string; body: string; kind?: string; imageUrl?: unknown; imageAlt?: unknown }[] | undefined) ?? [];
     return {
-      passages: passages.map((t) => ({ id: t.id, body: t.body, ...(t.heading ? { heading: t.heading } : {}), ...(t.kind ? { kind: t.kind } : {}) })),
+      passages: passages.map((t) => ({
+        id: t.id, body: t.body, ...(t.heading ? { heading: t.heading } : {}), ...(t.kind ? { kind: t.kind } : {}),
+        ...(str(t.imageUrl) ? { imageUrl: str(t.imageUrl), imageAlt: str(t.imageAlt) } : {}),
+      })),
       questions: questions.map(pick),
       ...fullTestOf(p),
     };

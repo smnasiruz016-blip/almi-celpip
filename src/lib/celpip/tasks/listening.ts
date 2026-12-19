@@ -26,6 +26,8 @@ export const listeningPayloadSchema = z.object({
   questions: z.array(mcqQuestionSchema),
   // RR-418: Listening Part 1 of a full test plays in 3 sections, its questions in between (each section its own pre-rendered clip)
   sections: z.array(z.object({ id: z.string(), label: z.string(), audioUrl: z.string(), audioDurationSec: z.number().nullable().optional() })).optional(),
+  // RR-475: Listening Part 5 (on the real test a video): a still picture + scene text, shown with the audio
+  scene: z.object({ text: z.string(), imageUrl: z.string(), imageAlt: z.string() }).optional(),
 });
 export type ListeningPayload = z.infer<typeof listeningPayloadSchema>;
 
