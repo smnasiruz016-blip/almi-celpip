@@ -5,6 +5,18 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { trialTextFor, withoutTrial, TRIAL_PHRASE } from "../../src/lib/billing/trial-text";
 import { OFFER_LINE } from "../../src/lib/billing/offer";
+import { edgeVoiceFor } from "../../src/lib/celpip/dialogue";
+
+// RR-480c (build fix): the build-time speakers check reads the LIVE bank. After the RR-475 write (19 Dec) every build went RED:
+// 8 of the pack's voices were not known names. Every voice the RR-475 pack uses must map to itself.
+{
+  const pack = readFileSync("src/content/factory/rr475/CELPIP_pack_LISTENING_READING.json", "utf8");
+  const voices = [...new Set(pack.match(/"[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural"/g) ?? [])].map((v) => v.slice(1, -1));
+  const unmapped = voices.filter((v) => edgeVoiceFor(v) !== v);
+  const ok = voices.length >= 12 && unmapped.length === 0;
+  console.log(`  ${ok ? "PASS" : "FAIL"}  every voice in the RR-475 pack maps to itself (${voices.length} voices)${ok ? "" : `\n        unmapped: ${unmapped.join(", ")}`}`);
+  if (!ok) process.exitCode = 1;
+}
 
 let passed = 0, failed = 0;
 const t = (name: string, fn: () => void) => {

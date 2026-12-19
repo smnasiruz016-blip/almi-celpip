@@ -71,4 +71,8 @@ export const EDGE_VOICES_BY_NAME = new Set([
   "en-CA-ClaraNeural", "en-CA-LiamNeural",
   "en-US-JennyNeural", "en-US-AriaNeural", "en-US-EmmaNeural", "en-US-MichelleNeural",
   "en-US-GuyNeural", "en-US-ChristopherNeural", "en-US-AndrewNeural", "en-US-EricNeural",
+  // RR-480c: the RR-475 pack (live since 19 Dec) gives CELPIP its other accents. Its audio is rendered and served; without these names
+  // the build-time speakers check (it reads the live bank) went RED on every build after the write.
+  "en-GB-RyanNeural", "en-GB-SoniaNeural", "en-AU-NatashaNeural", "en-AU-WilliamNeural",
+  "en-IE-ConnorNeural", "en-IE-EmilyNeural", "en-IN-NeerjaNeural", "en-IN-PrabhatNeural",
 ]);
