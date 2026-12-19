@@ -12,6 +12,8 @@ import { ClbEstimate, ESTIMATE_DISCLAIMER } from "@/components/celpip/ClbEstimat
 import { buildObjectiveReview } from "@/lib/celpip/review";
 import { ModelAnswers } from "@/components/celpip/ModelAnswers";
 import { WhyBox } from "@/components/celpip/WhyBox";
+import { transcriptOf } from "@/lib/celpip/transcript";
+import type { DeliveryMetrics } from "@/lib/celpip/delivery";
 
 function ObjectiveReview({ def, item, attempt }: { def: TaskDef; item: CelpipItem; attempt: CelpipAttempt }) {
   const review = buildObjectiveReview(def.taskType, item.payload, attempt.response);
@@ -33,11 +35,10 @@ function ObjectiveReview({ def, item, attempt }: { def: TaskDef; item: CelpipIte
             <p className="mt-1 pl-6 text-sm text-almi-text">
               Your answer: <span className={r.ok ? "text-almi-teal-text" : "text-almi-coral-text"}>{r.your}</span>
             </p>
-            {!r.ok && (
-              <p className="pl-6 text-sm text-almi-text">
-                Correct: <span className="font-medium text-almi-ink">{r.correct}</span>
-              </p>
-            )}
+            {/* RR-475 · the correct option on EVERY question, not only the ones missed, with its one-line reason */}
+            <p className="pl-6 text-sm text-almi-text" data-correct="">
+              Correct answer: <span className="font-medium text-almi-ink">{r.correct}</span>
+            </p>
             <WhyBox text={r.why} />
           </li>
         ))}
@@ -45,6 +46,97 @@ function ObjectiveReview({ def, item, attempt }: { def: TaskDef; item: CelpipIte
     </section>
   );
 }
+
+// RR-475 · the Listening transcript, shown only here, after submit (this component renders only a SCORED attempt, on the server).
+// Built from the stored audioScript with each speaker's name on their lines; Part 1 of a full test is shown section by section.
+function ListeningTranscript({ item }: { item: CelpipItem }) {
+  if (!item.taskType.startsWith("LISTENING")) return null;
+  const sections = transcriptOf(item.payload);
+  if (sections.length === 0) return null;
+  return (
+    <section className="rounded-2xl border border-almi-bg-peach bg-almi-bg p-5" data-transcript="">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-almi-text-muted">Transcript</h2>
+      <p className="mt-1 text-xs text-almi-text-muted">What was said in the recording, now that you have answered.</p>
+      <div className="mt-3 space-y-4">
+        {sections.map((s, i) => (
+          <div key={i}>
+            {s.label && <p className="text-xs font-bold uppercase tracking-wider text-almi-accent-deep">{s.label}</p>}
+            <div className="mt-1 space-y-1.5">
+              {s.lines.map((l, j) => (
+                <p key={j} className="text-sm leading-6 text-almi-text">
+                  {l.speaker && <span className="font-semibold text-almi-ink">{l.speaker}: </span>}
+                  {l.text}
+                </p>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// RR-475 · Speaking: the learner's own words (the transcript the app made) and the delivery metrics computed from it on the server.
+function SpeakingDelivery({ attempt }: { attempt: CelpipAttempt }) {
+  if (attempt.subTest !== "SPEAKING") return null;
+  const r = (attempt.response ?? {}) as { transcript?: unknown; delivery?: Partial<DeliveryMetrics> };
+  const transcript = typeof r.transcript === "string" ? r.transcript.trim() : "";
+  const d = r.delivery;
+  if (!transcript && !d) return null;
+  const fillerWords = d?.fillersByWord ? Object.entries(d.fillersByWord).map(([w, n]) => `${w} ×${n}`).join(", ") : "";
+  const cells: [string, string][] = d
+    ? [
+        ["Words per minute", d.wpm == null ? "—" : String(d.wpm)],
+        ["Longest pause", d.longestPauseSec == null ? "—" : `${d.longestPauseSec} s`],
+        ["Filler words", String(d.fillers ?? 0)],
+        ["Speaking time used", d.timeUsedPct == null ? "—" : `${d.timeUsedPct}% of ${d.speakSeconds ?? "?"} s`],
+      ]
+    : [];
+  return (
+    <section className="rounded-2xl border border-almi-bg-peach bg-almi-bg p-5" data-delivery="">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-almi-text-muted">Your delivery</h2>
+      {cells.length > 0 && (
+        <>
+          <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {cells.map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-almi-bg-peach bg-almi-paper px-3 py-2">
+                <dt className="text-xs text-almi-text-muted">{k}</dt>
+                <dd className="text-lg font-semibold text-almi-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {fillerWords && <p className="mt-2 text-xs text-almi-text-muted">Fillers heard: {fillerWords}.</p>}
+          <p className="mt-2 text-xs text-almi-text-muted">
+            Approximate. Pauses come from the loudness of your recording (a noisy room can hide them); speech recognition often drops
+            fillers such as &quot;um&quot;, so the filler count is a minimum; &quot;like&quot; counts only when set off by commas.
+          </p>
+        </>
+      )}
+      {transcript && (
+        <div className="mt-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-almi-text-muted">Your words (automatic transcript)</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-almi-text">{transcript}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// RR-475 · the learner's own answer rewritten about one level higher, from the same AI call that scored it
+function RevisedAnswer({ feedback }: { feedback: AnyFeedback }) {
+  const revised = typeof feedback?.revised === "string" ? feedback.revised.trim() : "";
+  if (!revised) return null;
+  return (
+    <section className="rounded-2xl border border-almi-teal/30 bg-almi-teal/5 p-5" data-revised="">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-almi-teal-text">Your answer, revised to about one level higher (AI estimate)</h2>
+      <p className="mt-1 text-xs text-almi-text-muted">Your ideas, kept; the language lifted. Compare it with what you wrote or said.</p>
+      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-almi-text">{revised}</p>
+    </section>
+  );
+}
+
+/** RR-475 · every AI Writing/Speaking score is labelled as an estimate */
+export const AI_ESTIMATE_LABEL = "Estimated by AI · not an official CELPIP score";
 
 type AnyFeedback =
   | ({
@@ -131,6 +223,9 @@ export function CelpipResult({
 }) {
   const estimate = (attempt.clbEstimate as ClbEstimateValue | null) ?? null;
   const feedback = (attempt.feedback as AnyFeedback) ?? null;
+  const isAi = def.scoringMode === "AI";
+  const choice = (attempt.response as { choice?: unknown } | null)?.choice;
+  const surveyChoice = item.taskType === "WRITING_SURVEY" && (choice === "A" || choice === "B") ? choice : null;
 
   return (
     <div className="space-y-6">
@@ -146,16 +241,30 @@ export function CelpipResult({
         </p>
       </header>
 
-      <ClbEstimate label={`${SUBTEST_LABEL[attempt.subTest]} (this item)`} estimate={estimate} />
+      {isAi && (
+        <p className="rounded-full bg-almi-accent/10 px-3 py-1 text-xs font-semibold text-almi-accent-deep" data-ai-estimate="">
+          {AI_ESTIMATE_LABEL}
+        </p>
+      )}
+      <ClbEstimate label={`${SUBTEST_LABEL[attempt.subTest]} (this item)${isAi ? " · AI estimate" : ""}`} estimate={estimate} />
 
       <ObjectiveReview def={def} item={item} attempt={attempt} />
+      <ListeningTranscript item={item} />
+
+      {surveyChoice && (
+        <p className="text-sm text-almi-text">You chose <span className="font-semibold text-almi-ink">Option {surveyChoice}</span>.</p>
+      )}
 
       {feedback && (
         <section className="rounded-2xl border border-almi-bg-peach bg-almi-bg p-5">
           <h2 className="text-sm font-bold uppercase tracking-wider text-almi-text-muted">Feedback</h2>
+          {isAi && <p className="mt-1 text-xs text-almi-text-muted">{AI_ESTIMATE_LABEL}</p>}
           <div className="mt-3"><FeedbackBlock feedback={feedback} /></div>
         </section>
       )}
+
+      <SpeakingDelivery attempt={attempt} />
+      <RevisedAnswer feedback={feedback} />
 
       <ModelAnswers taskType={item.taskType} title={item.title} itemId={item.id} />
 

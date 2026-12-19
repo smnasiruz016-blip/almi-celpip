@@ -14,7 +14,8 @@ const optionSchema = z.object({ id: z.string(), text: z.string() });
 // RR-418 · two more kinds, from the full Reading tests: "blank" (a drop-down inline in the second text — the reply, email or comment —
 // at its [n] mark) and "paragraph" (which paragraph A–D holds the statement, or E = not given). Every kind is marked by option id.
 export const readingPayloadSchema = z.object({
-  passages: z.array(z.object({ id: z.string(), heading: z.string().optional(), body: z.string(), kind: z.string().optional() })),
+  // RR-475: a "DIAGRAM" passage may carry a drawn diagram (imageUrl + imageAlt); its "|" table text stays as the accessible version
+  passages: z.array(z.object({ id: z.string(), heading: z.string().optional(), body: z.string(), kind: z.string().optional(), imageUrl: z.string().optional(), imageAlt: z.string().optional() })),
   questions: z.array(
     z.object({
       id: z.string(),
