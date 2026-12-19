@@ -6,13 +6,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { GET_STARTED_HREF, GET_STARTED_LABEL, navFor } from "./header-nav";
-import { useSignedIn } from "./useSignedIn";
+import { GET_STARTED_HREF, GET_STARTED_LABEL, navForState } from "./header-nav";
+import { useAuthState, useSignedIn } from "./useSignedIn";
 
 export function HeaderMobileMenu() {
   const [open, setOpen] = useState(false);
   // RR-452: Account instead of Log in (and no sign-up button) once the visitor is signed in
   const signedIn = useSignedIn();
+  const authState = useAuthState(); // RR-475: "Log in" only once the probe says signed out
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +77,7 @@ export function HeaderMobileMenu() {
           {/* RR-398: the AlmiWorld family links live in the AlmiWorld bar above (its own "AlmiWorld ☰" menu); this menu holds
               AlmiCELPIP's own actions. It opens below the bar + header (112px), so the close button is never covered. */}
           <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-lg">
-            {navFor(signedIn).map((item) => (
+            {navForState(authState).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

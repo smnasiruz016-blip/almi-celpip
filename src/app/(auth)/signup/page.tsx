@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AuthAwareLink } from "@/components/AuthAwareLink";
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { createSession, getCurrentUser, hashPassword } from "@/lib/auth";
@@ -135,11 +135,16 @@ export default async function SignupPage({
         </button>
       </form>
 
+      {/* RR-475: the page already redirects a signed-in visitor; the link is sign-in aware too, so it never says
+          "Log in" to a signed-in learner (e.g. a page kept open across a sign-in in another tab) */}
       <p className="mt-6 text-center text-sm text-almi-text-muted">
-        Already have an account?{" "}
-        <Link href="/login" className="font-medium text-almi-coral-text hover:underline">
-          Log in
-        </Link>
+        <AuthAwareLink
+          href="/login"
+          className="font-medium text-almi-coral-text hover:underline"
+          signedIn={{ href: "/practice", label: "You're signed in. Go to practice →" }}
+        >
+          Already have an account? Log in
+        </AuthAwareLink>
       </p>
     </div>
   );

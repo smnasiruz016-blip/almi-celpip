@@ -4,6 +4,7 @@ import { CELPIP_TASKS } from "@/lib/celpip/registry";
 import { SUBTEST_LABEL, VERSION_LABEL } from "@/lib/celpip/types";
 import type { CelpipSubTest, CelpipVersion } from "@prisma/client";
 import { TestimonialsSection } from "@/components/reviews/TestimonialsSection";
+import { AuthAwareLink } from "@/components/AuthAwareLink";
 
 // Re-render hourly so newly approved testimonials appear without a redeploy.
 export const revalidate = 3600;
@@ -156,9 +157,14 @@ export default function Home() {
               >
                 Try free for 48 hours
               </Link>
-              <Link href="/login" className="text-sm font-medium text-almi-coral-text hover:underline">
+              {/* RR-475: signed in, this becomes "Go to practice" (never "Log in") */}
+              <AuthAwareLink
+                href="/login"
+                className="text-sm font-medium text-almi-coral-text hover:underline"
+                signedIn={{ href: "/practice", label: "You're signed in. Go to practice →" }}
+              >
                 Already have an account? Log in →
-              </Link>
+              </AuthAwareLink>
             </div>
             <p className="mt-4 text-sm text-almi-text-muted">
               Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP

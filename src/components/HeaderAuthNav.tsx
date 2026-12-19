@@ -3,17 +3,18 @@
 // RR-452 · AlmiCELPIP's own header actions (desktop). Signed out: Practice · Log in · [Try free for 48 hours].
 // Signed in: Practice · Mock tests · Account. Before RR-452 the header always said "Log in", also to a signed-in learner.
 import Link from "next/link";
-import { GET_STARTED_HREF, GET_STARTED_LABEL, navFor } from "./header-nav";
-import { useSignedIn } from "./useSignedIn";
+import { GET_STARTED_HREF, GET_STARTED_LABEL, navForState } from "./header-nav";
+import { useAuthState, useSignedIn } from "./useSignedIn";
 
 const LINK =
   "rounded-sm text-base font-semibold text-almi-ink hover:text-almi-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-almi-coral focus-visible:ring-offset-2 focus-visible:ring-offset-almi-bg";
 
 export function HeaderAuthNav() {
   const signedIn = useSignedIn();
+  const authState = useAuthState(); // RR-475: "Log in" only once the probe says signed out
   return (
     <div className="flex items-center gap-x-4">
-      {navFor(signedIn).map((item) => (
+      {navForState(authState).map((item) => (
         <Link key={item.href} href={item.href} className={LINK}>
           {item.label}
         </Link>
