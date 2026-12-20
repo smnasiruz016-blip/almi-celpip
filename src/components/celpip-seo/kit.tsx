@@ -3,6 +3,7 @@
 // applied identically across ~13.5k pages and there is one place to change it.
 
 import Link from "next/link";
+import { AuthAwareLink } from "@/components/AuthAwareLink";
 import { COUNTRIES, originParam, type CountryEntry } from "@/lib/celpip/seo/countries";
 
 export const FAMILY = {
@@ -51,12 +52,14 @@ export function Hero({
       <h1 className="mt-2 text-3xl font-semibold leading-tight text-almi-ink sm:text-4xl">{title}</h1>
       <p className="mt-3 text-base text-almi-text">{intro}</p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <Link
+        {/* RR-480c: signed in, this is "Go to practice" (never the 48-hour offer) */}
+        <AuthAwareLink
           href="/signup"
           className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep"
+          signedIn={{ href: "/practice", label: "Go to practice →" }}
         >
           Try free for 48 hours →
-        </Link>
+        </AuthAwareLink>
         <Link
           href="/pricing"
           className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-almi-ink/15 bg-almi-paper px-6 py-3 text-base font-semibold text-almi-ink hover:border-almi-coral"

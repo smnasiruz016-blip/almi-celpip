@@ -5,6 +5,7 @@
 //   signed out → the link as written (e.g. "Already have an account? Log in →");
 //   signed in  → `signedIn` instead (e.g. "Go to practice →" pointing at /practice), or nothing when `signedIn` is null.
 // A link to /login is not drawn until the probe says "signed out", so it never flashes to a signed-in learner.
+// RR-480c: the same for /signup (the "Try free for 48 hours" buttons): a signed-in learner never sees one.
 // Same component as AlmiPrep RR-473.
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -22,7 +23,7 @@ export function AuthAwareLink({
   signedIn: { href: string; label?: ReactNode } | null;
 }) {
   const state = useAuthState();
-  if (state === "unknown" && href === "/login") return null;
+  if (state === "unknown" && (href === "/login" || href === "/signup")) return null;
   if (state === "in") {
     if (!signedIn) return null;
     return (

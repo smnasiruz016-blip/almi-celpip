@@ -33,7 +33,8 @@ export default async function PricingPage({
     <div className="flex flex-1 flex-col bg-almi-bg">
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
         <div className="text-center">
-          <h1 className="text-4xl font-semibold text-almi-ink">Try free for 48 hours, no card. Then $12/month.</h1>
+          {/* RR-480c: a signed-in learner never sees the 48-hour offer */}
+          <h1 className="text-4xl font-semibold text-almi-ink">{user ? "$12/month. Cancel anytime." : "Try free for 48 hours, no card. Then $12/month."}</h1>
           <p className="mt-3 text-base text-almi-text-muted">
             One subscription. Honest AI feedback, full-length Listening and Reading tests and a timed mock. Cancel anytime.
           </p>
