@@ -68,9 +68,19 @@ function bareOffers(file: string): string[] {
 }
 
 t("no public page draws \"Try free for 48 hours\" without asking /api/me first", () => {
-  const header = new Set(["src/components/HeaderAuthNav.tsx"]); // RR-452: its own signed-in switch, gated by rr452-celpip
-  const bare = files.filter((f) => !header.has(f.replace(/\\/g, "/"))).flatMap(bareOffers);
+  const bare = files.flatMap(bareOffers);
   assert.deepEqual(bare, [], `${bare.length} bare: ${bare.join(" | ")}`);
+});
+
+// RR-480c follow-up: the header draws the offer through GET_STARTED_LABEL (a .ts constant the scan above cannot see). It defaulted to
+// "signed out" until /api/me answered, so a signed-in learner saw the button flash in the live HTML (seen 20 Dec after #32 went live).
+t("both header menus draw the 48-hour button only once /api/me says signed out (no flash)", () => {
+  for (const f of ["src/components/HeaderAuthNav.tsx", "src/components/HeaderMobileMenu.tsx"]) {
+    const src = readFileSync(f, "utf8").replace(/\r\n/g, "\n");
+    assert.ok(src.includes("GET_STARTED_LABEL"), `${f} draws the button`);
+    assert.ok(/\{authState !== "out" \? null : \(/.test(src), `${f}: the button is not gated on authState === "out"`);
+    assert.ok(!/\{signedIn \? null : \(/.test(src), `${f}: still gated on useSignedIn (false until the probe answers)`);
+  }
 });
 
 t("a /signup link waits for the probe, like /login (a signed-in learner never sees it, not even for a moment)", () => {

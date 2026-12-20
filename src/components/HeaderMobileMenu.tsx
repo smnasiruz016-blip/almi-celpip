@@ -7,12 +7,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { GET_STARTED_HREF, GET_STARTED_LABEL, navForState } from "./header-nav";
-import { useAuthState, useSignedIn } from "./useSignedIn";
+import { useAuthState } from "./useSignedIn";
 
 export function HeaderMobileMenu() {
   const [open, setOpen] = useState(false);
   // RR-452: Account instead of Log in (and no sign-up button) once the visitor is signed in
-  const signedIn = useSignedIn();
   const authState = useAuthState(); // RR-475: "Log in" only once the probe says signed out
 
   useEffect(() => {
@@ -87,7 +86,8 @@ export function HeaderMobileMenu() {
                 {item.label}
               </Link>
             ))}
-            {signedIn ? null : (
+            {/* RR-480c: the 48-hour button only once /api/me says signed out (it flashed to signed-in learners) */}
+      {authState !== "out" ? null : (
               <Link
                 href={GET_STARTED_HREF}
                 onClick={() => setOpen(false)}

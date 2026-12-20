@@ -51,7 +51,9 @@ const gh = strip(read("src/components/GlobalHeader.tsx")), mm = strip(read("src/
 const auth = strip(read("src/components/HeaderAuthNav.tsx")), me = strip(read("src/app/api/me/route.ts"));
 ok(!/Log in|Try free for 48 hours|PRODUCT_NAV/.test(gh + mm), "GlobalHeader and the mobile menu hard-code no Log in / 48-hour button");
 ok(/SIGNED_IN_NAV[\s\S]*label: "Account"/.test(nav) && !/SIGNED_IN_NAV = \[[^\]]*Log in/.test(nav), "signed in, the header lists Account (and not Log in)");
-ok(/useSignedIn\(\)/.test(auth) && /useSignedIn\(\)/.test(mm) && /signedIn \? null/.test(auth) && /signedIn \? null/.test(mm), "desktop and mobile hide the 48-hour button when signed in");
+// RR-480c: the stricter form (hidden until /api/me says signed out, so no flash) also passes; the old form (hidden once signed in) still does.
+const hidesWhenIn = (src) => (/useSignedIn\(\)/.test(src) && /signedIn \? null/.test(src)) || (/useAuthState\(\)/.test(src) && /authState !== "out" \? null/.test(src));
+ok(hidesWhenIn(auth) && hidesWhenIn(mm), "desktop and mobile hide the 48-hour button when signed in");
 ok(/getCurrentUser\(\)/.test(me) && /loggedIn: Boolean\(user\)/.test(me), "/api/me answers whether someone is signed in");
 
 console.log("D. the picker prefers items the learner has not done");
