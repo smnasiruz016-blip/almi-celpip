@@ -13,6 +13,7 @@ export function withoutTrial(text: string): string {
 }
 
 /** What a page shows for this auth state: the trial words only once /api/me has said "signed out". */
-export function trialTextFor(state: "unknown" | "in" | "out", text: string): string {
-  return state === "out" ? text : withoutTrial(text);
+export function trialTextFor(state: "unknown" | "in" | "out", text: string, whenSignedIn?: string): string {
+  // RR-495: `whenSignedIn` replaces the whole text where taking the clause out is not enough ("Free for 48 hours, …" lines)
+  return state === "out" ? text : whenSignedIn ?? withoutTrial(text);
 }

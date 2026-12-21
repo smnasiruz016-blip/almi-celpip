@@ -6,9 +6,9 @@ import { isBillingEnabled } from "@/lib/billing/plans";
 import { PricingCheckoutButton } from "./PricingCheckoutButton";
 
 export const metadata: Metadata = {
-  title: "Pricing — try free for 48 hours, no card",
+  title: "Pricing — $12/month, cancel anytime",
   description:
-    "AlmiCELPIP Pro — try free for 48 hours, no card. Then $12/month. Cancel anytime. Honest AI feedback on CELPIP Writing and Speaking, full-length timed Listening and Reading tests, a timed mock, and per-skill estimates on the CELPIP 0–12 scale with the CLB beside each.",
+    "AlmiCELPIP Pro — $12/month. Cancel anytime. Honest AI feedback on CELPIP Writing and Speaking, full-length timed Listening and Reading tests, a timed mock, and per-skill estimates on the CELPIP 0–12 scale with the CLB beside each.",
 };
 
 const FEATURES = [
@@ -67,7 +67,7 @@ export default async function PricingPage({
         </div>
 
         <p className="mt-10 text-center text-xs text-almi-text-muted">
-          No card for the free 48 hours. When you unlock, $12 is charged at checkout and then monthly; cancel anytime from your account.
+          {!user && "No card for the free 48 hours. "}When you unlock, $12 is charged at checkout and then monthly; cancel anytime from your account.
         </p>
       </main>
     </div>
