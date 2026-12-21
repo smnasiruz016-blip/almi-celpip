@@ -86,6 +86,8 @@ const FAQ = [
   {
     q: "How much does AlmiCELPIP cost?",
     a: "Try free for 48 hours, no card. Then $12/month. Cancel anytime. The free 48 hours include Listening and Reading practice plus one AI-scored Writing and one AI-scored Speaking; unlimited AI feedback is part of the subscription.",
+    // RR-495: what a signed-in learner reads (never the free 48 hours)
+    aIn: "$12/month. Cancel anytime. Unlimited AI feedback on Writing and Speaking, full-length Listening and Reading tests and the timed mock are part of the subscription.",
   },
 ] as const;
 
@@ -174,7 +176,8 @@ export default async function Home() {
               </AuthAwareLink>
             </div>
             <p className="mt-4 text-sm text-almi-text-muted">
-              Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP
+              {/* RR-495: signed in, the hero line keeps the price and drops the free periods */}
+              <TrialText signedIn="$12/month, cancel anytime · Original material, never copied from CELPIP">Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP</TrialText>
             </p>
           </div>
           <ScoreMockup />
@@ -324,7 +327,7 @@ export default async function Home() {
             {FAQ.map((f) => (
               <div key={f.q} className="rounded-2xl border border-almi-bg-peach bg-almi-bg p-6">
                 <dt className="text-lg font-semibold text-almi-ink">{f.q}</dt>
-                <dd className="mt-2 text-sm text-almi-text"><TrialText>{f.a}</TrialText></dd>
+                <dd className="mt-2 text-sm text-almi-text"><TrialText signedIn={"aIn" in f ? f.aIn : undefined}>{f.a}</TrialText></dd>
               </div>
             ))}
           </dl>

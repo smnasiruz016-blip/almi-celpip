@@ -60,7 +60,7 @@ function bareOffers(file: string): string[] {
     if (/^\s*(a: )?"/.test(line)) {
       const arr = before.slice(before.lastIndexOf("const ")).match(/^const (\w+)/)?.[1];
       if (arr === "PRICING_LINES" && src.includes("<TrialText>{line}</TrialText>") && !/<span>\{line\}<\/span>/.test(src)) continue;
-      if (arr === "FAQ" && src.includes("<TrialText>{f.a}</TrialText>") && !/<dd[^>]*>\{f\.a\}</.test(src)) continue;
+      if (arr === "FAQ" && /<TrialText( signedIn=\{[^}]*\})?>\{f\.a\}<\/TrialText>/.test(src) && !/<dd[^>]*>\{f\.a\}</.test(src)) continue;
     }
     out.push(`${file.replace(/\\/g, "/")}: ${line.trim().slice(0, 90)}`);
   }
@@ -93,4 +93,42 @@ t("the pricing page heading has a signed-in version without the offer", () => {
   assert.ok(/<h1[^>]*>\{user \? "\$12\/month\. Cancel anytime\." :/.test(src));
 });
 
-console.log(`\nRR-480c: ${passed} passed, ${failed} failed`);
+// RR-495 · the scan above looks for "Try free for 48 hours" only; the hero line said "Free for 48 hours, no card…" and /pricing said
+// "No card for the free 48 hours" and named the trial in its tab title, all to a signed-in learner. Any wording of the free 48 hours on
+// a public page must sit behind the probe (<TrialText>/<AuthAwareLink>) or the server user.
+const FREE48 = /\b(free for 48 hours|free 48 hours|48 hours free|try free)\b/i;
+function bareFree48(file: string): string[] {
+  const src = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  return src.split("\n").flatMap((line, n) => {
+    if (!FREE48.test(line) || /^\s*(\/\/|\*|\{\/\*)/.test(line)) return [];
+    if (/<TrialText\b|<\/TrialText>|<AuthAwareLink\b/.test(line) || /\buser \?|!user &&/.test(line)) return [];
+    const before = src.split("\n").slice(0, n).join("\n");
+    if (Math.max(before.lastIndexOf("<TrialText"), before.lastIndexOf("<AuthAwareLink")) > Math.max(before.lastIndexOf("</TrialText>"), before.lastIndexOf("</AuthAwareLink>"))) return [];
+    if (/!isLoggedIn \?/.test(before.slice(-600))) return [];
+    if (/^\s*(a: )?"/.test(line) && /const (FAQ|PRICING_LINES) = \[[^\]]*$/.test(before.slice(before.lastIndexOf("const ")))) return []; // rendered via <TrialText> (checked above)
+    return [`${file.replace(/\\/g, "/")}:${n + 1}: ${line.trim().slice(0, 80)}`];
+  });
+}
+t("RR-495: no public page names the free 48 hours (any wording) outside the probe or the server user", () => {
+  const pub = ["src/app/page.tsx", "src/app/pricing/page.tsx", "src/app/demo/page.tsx", ...files.filter((f) => /celpip-seo|components[\\/](?!.*(FreeTimeBanner|Header))/.test(f))].filter((f) => { try { readFileSync(f); return true; } catch { return false; } });
+  const bare = [...new Set(pub)].flatMap(bareFree48);
+  assert.deepEqual(bare, []);
+});
+t("RR-495: the /pricing tab title and description do not sell the free 48 hours (a signed-in learner reads them too)", () => {
+  const src = readFileSync("src/app/pricing/page.tsx", "utf8");
+  const meta = src.slice(src.indexOf("export const metadata"), src.indexOf("};", src.indexOf("export const metadata")));
+  assert.ok(!FREE48.test(meta), meta.slice(0, 160));
+});
+t("RR-495: a signed-in text can replace the whole line", () => {
+  assert.equal(trialTextFor("in", "Free for 48 hours, no card. Then $12/month", "$12/month"), "$12/month");
+  assert.equal(trialTextFor("out", "Free for 48 hours, no card. Then $12/month", "$12/month"), "Free for 48 hours, no card. Then $12/month");
+});
+
+t("RR-495: the cost FAQ has a signed-in answer that never names the free 48 hours, and the page uses it", () => {
+  const src = readFileSync("src/app/page.tsx", "utf8");
+  const aIn = src.match(/aIn: "([^"]+)"/)?.[1] ?? "";
+  assert.ok(aIn.includes("$12/month") && !FREE48.test(aIn) && !/48 hours/.test(aIn), aIn);
+  assert.ok(src.includes(`<TrialText signedIn={"aIn" in f ? f.aIn : undefined}>{f.a}</TrialText>`));
+});
+
+console.log(`\nRR-480c + RR-495: ${passed} passed, ${failed} failed`);
