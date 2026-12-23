@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getStripeClient } from "@/lib/billing/stripe";
 import { verifyRouterSignature } from "@/lib/router-auth";
 import { prisma } from "@/lib/prisma";
+import { isOwnEvent } from "@/lib/billing/own-event";
 import { isBillingEnabled, priceIdToPlanLabel } from "@/lib/billing/plans";
 import { sendSubscriptionConfirmationEmail } from "@/lib/email";
 
@@ -251,6 +252,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
       return new NextResponse("Invalid signature", { status: 400 });
     }
+  }
+
+  // Another product's payment must never change an account here. 200, so it is not sent again.
+  const own = await isOwnEvent(event, async (id) => Boolean(await prisma.user.findFirst({ where: { stripeSubscriptionId: id }, select: { id: true } })));
+  if (!own) {
+    console.warn("[stripe-webhook] ignored: not an event of this product", { eventId: event.id, eventType: event.type });
+    return NextResponse.json({ received: true, ignored: true });
   }
 
   if (await alreadyProcessed(event.id)) {
