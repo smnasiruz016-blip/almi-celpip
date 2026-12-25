@@ -59,7 +59,7 @@ const PRICING_LINES = [
   "A per-skill estimate on the CELPIP 0–12 scale with its CLB, shown as ranges, no fake composite",
   "A timed mock in test order for CELPIP-General and CELPIP-General LS (subscription)",
   "Original practice material — never copied from CELPIP",
-  "Try free for 48 hours, no card. Then $12/month, cancel anytime",
+  "Try free for 48 hours, no card. Then $15/month, cancel anytime",
 ] as const;
 
 const FAQ = [
@@ -85,9 +85,9 @@ const FAQ = [
   },
   {
     q: "How much does AlmiCELPIP cost?",
-    a: "Try free for 48 hours, no card. Then $12/month. Cancel anytime. The free 48 hours include Listening and Reading practice plus one AI-scored Writing and one AI-scored Speaking; unlimited AI feedback is part of the subscription.",
+    a: "Try free for 48 hours, no card. Then $15/month. Cancel anytime. The free 48 hours include Listening and Reading practice plus one AI-scored Writing and one AI-scored Speaking; unlimited AI feedback is part of the subscription.",
     // RR-495: what a signed-in learner reads (never the free 48 hours)
-    aIn: "$12/month. Cancel anytime. Unlimited AI feedback on Writing and Speaking, full-length Listening and Reading tests and the timed mock are part of the subscription.",
+    aIn: "$15/month. Cancel anytime. Unlimited AI feedback on Writing and Speaking, full-length Listening and Reading tests and the timed mock are part of the subscription.",
   },
 ] as const;
 
@@ -177,7 +177,7 @@ export default async function Home() {
             </div>
             <p className="mt-4 text-sm text-almi-text-muted">
               {/* RR-495: signed in, the hero line keeps the price and drops the free periods */}
-              <TrialText signedIn="$12/month, cancel anytime · Original material, never copied from CELPIP">Free for 48 hours, no card. Then $12/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP</TrialText>
+              <TrialText signedIn="$15/month, cancel anytime · Original material, never copied from CELPIP">Free for 48 hours, no card. Then $15/month, cancel anytime · Listening &amp; Reading practice free for 3 days from your first set · Original material, never copied from CELPIP</TrialText>
             </p>
           </div>
           <ScoreMockup />
@@ -299,7 +299,7 @@ export default async function Home() {
       <section className="border-t border-almi-bg-peach bg-almi-paper px-6 py-16">
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="text-3xl font-semibold text-almi-ink">Simple, honest pricing</h2>
-          <p className="mt-3 text-xl font-semibold text-almi-ink"><TrialText>Try free for 48 hours, no card. Then $12/month. Cancel anytime.</TrialText></p>
+          <p className="mt-3 text-xl font-semibold text-almi-ink"><TrialText>Try free for 48 hours, no card. Then $15/month. Cancel anytime.</TrialText></p>
           <ul className="mx-auto mt-6 max-w-xl space-y-2 text-left text-sm text-almi-text">
             {PRICING_LINES.map((line) => (
               <li key={line} className="flex items-start gap-2">
@@ -342,7 +342,7 @@ export default async function Home() {
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-semibold text-almi-ink">Practise honestly. Walk in ready.</h2>
           <p className="mt-3 text-base text-almi-text">
-            <TrialText>Real CELPIP skills, honest per-skill CLB estimates, original material. Try free for 48 hours, no card. Then $12/month.</TrialText>
+            <TrialText>Real CELPIP skills, honest per-skill CLB estimates, original material. Try free for 48 hours, no card. Then $15/month.</TrialText>
           </p>
           <div className="mt-8">
             <AuthAwareLink href="/signup" className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-almi-coral px-7 py-3 text-base font-semibold text-almi-ink hover:bg-almi-coral-deep" signedIn={{ href: "/practice", label: "Go to practice →" }}>

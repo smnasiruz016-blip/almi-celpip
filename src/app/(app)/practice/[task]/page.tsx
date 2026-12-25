@@ -30,7 +30,7 @@ async function beginAction(formData: FormData) {
   // `!hasPaidAccess(user)`, removing the tier that made Listening and Reading free
   // FOREVER. openPractice() keeps that removal: nothing is unconditionally free any
   // more. What it adds on top is the 3-day no-card window the network settled on
-  // 23 Aug, which AlmiPrep already ships alongside its single $12 plan — "no Free
+  // 23 Aug, which AlmiPrep already ships alongside its single $15 plan — "no Free
   // tier" is about PLANS, and the window is a time-boxed mechanism, not a plan.
   //
   // If that reading is wrong and #9 meant to exclude the window at the gate too,
@@ -100,7 +100,7 @@ export default async function TaskStartPage({
         </p>
       )}
 
-      {/* RR-397: the free-48-hours banner (hours left, or "Your free 48 hours are over" + "Unlock for $12/month"; nothing for
+      {/* RR-397: the free-48-hours banner (hours left, or "Your free 48 hours are over" + "Unlock for $15/month"; nothing for
           paid users). On Listening and Reading it is shown only when it matters, so the 3-day window is never contradicted. */}
       {(needsPaid || !isObjective || isTasteActive(user)) && (
         <FreeTimeBanner

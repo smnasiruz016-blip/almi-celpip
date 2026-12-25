@@ -1,11 +1,11 @@
 // RR-480c · a signed-in learner never sees "Try free for 48 hours" (owner, 20 Dec). The offer line itself stays the
 // owner's own words (OFFER_LINE); for someone already signed in, the trial clause is taken out and the price remains:
-//   "Try free for 48 hours, no card. Then $12/month. Cancel anytime."  →  "$12/month. Cancel anytime."
+//   "Try free for 48 hours, no card. Then $15/month. Cancel anytime."  →  "$15/month. Cancel anytime."
 export const TRIAL_PHRASE = "Try free for 48 hours";
 
 export function withoutTrial(text: string): string {
   return text
-    .replace(/Try free for 48 hours, no card\.\s+Then\s+\$12\/month/g, "$12/month")
+    .replace(/Try free for 48 hours, no card\.\s+Then\s+\$15\/month/g, "$15/month")
     .replace(/Try free for 48 hours, no card[.,]?\s*/g, "")
     .replace(/Try free for 48 hours[.,]?\s*/g, "")
     .replace(/\s{2,}/g, " ")

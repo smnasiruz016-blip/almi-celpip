@@ -100,7 +100,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     // RR-397: the full mock stays behind hasPaidAccess(), never part of the free 48 hours.
     if (!hasPaidAccess(user)) {
       return NextResponse.json(
-        { ok: false, error: "The full mock is part of a subscription. Unlock for $12/month.", upgradeUrl: "/pricing" },
+        { ok: false, error: "The full mock is part of a subscription. Unlock for $15/month.", upgradeUrl: "/pricing" },
         { status: 402 },
       );
     }

@@ -1,4 +1,5 @@
 import type { User } from "@prisma/client";
+import { OLD_PRICE_IDS } from "@/lib/billing/price-ids";
 import { isOwner } from "@/lib/auth/owner-check";
 
 // Price IDs are sourced from env — founder sets them in Vercel after creating
@@ -6,7 +7,7 @@ import { isOwner } from "@/lib/auth/owner-check";
 // Until set, billing is disabled at runtime by isBillingEnabled().
 export const STRIPE_PRICE_MONTHLY = process.env.STRIPE_PRICE_ID_MONTHLY ?? "";
 
-// One paid plan. The network law is $12/month (after the free 48 hours) and nothing else,
+// One paid plan. The network law is $15/month (after the free 48 hours) and nothing else,
 // so there is no yearly key to be dormant about.
 export type PlanKey = "FREE" | "PRO_MONTHLY";
 
@@ -104,8 +105,13 @@ export function getUserPlan(
 export function priceIdToPlanLabel(
   priceId: string,
 ): "pro_monthly" | null {
-  if (priceId && priceId === STRIPE_PRICE_MONTHLY) return "pro_monthly";
+  if (priceId && (priceId === STRIPE_PRICE_MONTHLY || OLD_PRICE_IDS.includes(priceId))) return "pro_monthly"; // an old price is still a known plan
   return null;
+}
+
+/** May a NEW checkout use this price? Never an old one, even if the environment still names it. */
+export function isSellablePrice(priceId: string): boolean {
+  return !OLD_PRICE_IDS.includes(priceId) && priceIdToPlanLabel(priceId) !== null;
 }
 
 /**
@@ -117,7 +123,7 @@ export function priceIdToPlanLabel(
  * the build-cache trap. Dropping it removes that footgun: set the Stripe env
  * vars and any redeploy turns billing on.)
  *
- * AlmiCELPIP ships a single $12/month plan. The yearly scaffolding used to sit here
+ * AlmiCELPIP ships a single $15/month plan. The yearly scaffolding used to sit here
  * dormant, justified by STRIPE_PRICE_YEARLY being "" — which was true, and is exactly
  * the kind of dead branch that stops being dormant the day someone sets the env var.
  * The network law sells a monthly plan only, so the key is gone rather than disabled.
@@ -135,7 +141,7 @@ export function isBillingEnabled(): boolean {
 
 // ===================== 3-day no-card free window =====================
 //
-// Network law, settled 23 Aug 2026: $12/month, PLUS a 3-day NO-CARD window that covers
+// Network law, settled 23 Aug 2026: $15/month, PLUS a 3-day NO-CARD window that covers
 // LISTENING and READING ONLY. Since RR-397 (8 Nov 2026) every new account also gets the
 // free 48 hours from sign-up, no card (./taste.ts, ./free-access.ts); new checkouts carry
 // nothing about a trial (./offer.ts). This window is kept exactly as it was.

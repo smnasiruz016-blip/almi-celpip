@@ -85,7 +85,7 @@ export default async function MockStartPage() {
         <div className="rounded-xl border border-almi-accent/40 bg-almi-accent/10 px-4 py-3 text-sm text-almi-ink">
           The timed mock includes AI feedback and is part of a subscription.{" "}
           <a href="/pricing" className="font-semibold underline">
-            Unlock for $12/month
+            Unlock for $15/month
           </a>
           .
         </div>

@@ -81,7 +81,7 @@ export async function createCheckoutSession(input: {
     customer: customerId,
     line_items: [{ price: input.priceId, quantity: 1 }],
     subscription_data: {
-      ...trialForNewCheckout(), // RR-397: Stripe is handed nothing about a trial; $12 at checkout, then monthly
+      ...trialForNewCheckout(), // RR-397: Stripe is handed nothing about a trial; $15 at checkout, then monthly
       metadata: { userId: input.userId, plan: planLabel, product: "almi-celpip" },
     },
     metadata: { userId: input.userId, plan: planLabel, product: "almi-celpip" },

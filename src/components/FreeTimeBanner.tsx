@@ -1,5 +1,5 @@
 // RR-397 · the free-48-hours banner on practice pages: hours left inside the free time, the honest "Your free 48 hours are over"
-// with "Unlock for $12/month" after it, and nothing at all for paying users. Server component, no client JS.
+// with "Unlock for $15/month" after it, and nothing at all for paying users. Server component, no client JS.
 import Link from "next/link";
 import { hasPaidAccess } from "@/lib/billing/plans";
 import { isTasteActive, tasteHoursLeft, TASTE_AI_LIMITS, type TasteUser } from "@/lib/billing/taste";
@@ -13,7 +13,7 @@ export function FreeTimeBanner({ user, ai }: { user: Parameters<typeof hasPaidAc
       <div className="rounded-xl border border-almi-teal/30 bg-almi-teal/10 px-4 py-3 text-sm text-almi-ink" data-free-time="active">
         Your free 48 hours: <strong>{h} {h === 1 ? "hour" : "hours"} left</strong>, no card.
         {ai ? ` ${TASTE_AI_LIMITS[ai]} AI-scored ${ai === "WRITING" ? "Writing" : "Speaking"} is included.` : ""}{" "}
-        <Link href="/pricing" className="font-medium text-almi-coral-text hover:underline">Unlock for $12/month</Link>
+        <Link href="/pricing" className="font-medium text-almi-coral-text hover:underline">Unlock for $15/month</Link>
       </div>
     );
   }

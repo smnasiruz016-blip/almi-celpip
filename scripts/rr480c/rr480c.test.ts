@@ -25,7 +25,7 @@ const t = (name: string, fn: () => void) => {
 };
 
 t("signed in: the offer line loses the trial clause and keeps the price", () => {
-  assert.equal(trialTextFor("in", OFFER_LINE), "$12/month. Cancel anytime.");
+  assert.equal(trialTextFor("in", OFFER_LINE), "$15/month. Cancel anytime.");
 });
 t("before /api/me answers: no trial words either (no flash for a signed-in learner)", () => {
   assert.ok(!trialTextFor("unknown", OFFER_LINE).includes(TRIAL_PHRASE));
@@ -34,8 +34,8 @@ t("signed out: the owner's offer line is unchanged", () => {
   assert.equal(trialTextFor("out", OFFER_LINE), OFFER_LINE);
 });
 t("every home-page offer sentence reads cleanly without the trial clause", () => {
-  assert.equal(withoutTrial("Try free for 48 hours, no card. Then $12/month, cancel anytime"), "$12/month, cancel anytime");
-  assert.equal(withoutTrial("Real CELPIP skills, honest per-skill CLB estimates, original material. Try free for 48 hours, no card. Then $12/month."), "Real CELPIP skills, honest per-skill CLB estimates, original material. $12/month.");
+  assert.equal(withoutTrial("Try free for 48 hours, no card. Then $15/month, cancel anytime"), "$15/month, cancel anytime");
+  assert.equal(withoutTrial("Real CELPIP skills, honest per-skill CLB estimates, original material. Try free for 48 hours, no card. Then $15/month."), "Real CELPIP skills, honest per-skill CLB estimates, original material. $15/month.");
   assert.equal(withoutTrial("Try free for 48 hours"), "");
 });
 
@@ -90,7 +90,7 @@ t("a /signup link waits for the probe, like /login (a signed-in learner never se
 
 t("the pricing page heading has a signed-in version without the offer", () => {
   const src = readFileSync("src/app/pricing/page.tsx", "utf8");
-  assert.ok(/<h1[^>]*>\{user \? "\$12\/month\. Cancel anytime\." :/.test(src));
+  assert.ok(/<h1[^>]*>\{user \? "\$15\/month\. Cancel anytime\." :/.test(src));
 });
 
 // RR-495 · the scan above looks for "Try free for 48 hours" only; the hero line said "Free for 48 hours, no card…" and /pricing said
@@ -120,14 +120,14 @@ t("RR-495: the /pricing tab title and description do not sell the free 48 hours 
   assert.ok(!FREE48.test(meta), meta.slice(0, 160));
 });
 t("RR-495: a signed-in text can replace the whole line", () => {
-  assert.equal(trialTextFor("in", "Free for 48 hours, no card. Then $12/month", "$12/month"), "$12/month");
-  assert.equal(trialTextFor("out", "Free for 48 hours, no card. Then $12/month", "$12/month"), "Free for 48 hours, no card. Then $12/month");
+  assert.equal(trialTextFor("in", "Free for 48 hours, no card. Then $15/month", "$15/month"), "$15/month");
+  assert.equal(trialTextFor("out", "Free for 48 hours, no card. Then $15/month", "$15/month"), "Free for 48 hours, no card. Then $15/month");
 });
 
 t("RR-495: the cost FAQ has a signed-in answer that never names the free 48 hours, and the page uses it", () => {
   const src = readFileSync("src/app/page.tsx", "utf8");
   const aIn = src.match(/aIn: "([^"]+)"/)?.[1] ?? "";
-  assert.ok(aIn.includes("$12/month") && !FREE48.test(aIn) && !/48 hours/.test(aIn), aIn);
+  assert.ok(aIn.includes("$15/month") && !FREE48.test(aIn) && !/48 hours/.test(aIn), aIn);
   assert.ok(src.includes(`<TrialText signedIn={"aIn" in f ? f.aIn : undefined}>{f.a}</TrialText>`));
 });
 

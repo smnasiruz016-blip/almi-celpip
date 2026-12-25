@@ -4,7 +4,7 @@
  *
  *   hasPracticeAccess(user)            practice WITHOUT AI: paid, or inside the free 48 hours
  *   aiGate(user, kind, countUsed)      ONE AI scoring of a kind: paid, or (free 48 hours AND not used yet AND today's free-AI budget left)
- *   lockedCopy(user)                   the honest message when the door is shut ("Your free 48 hours are over" + "Unlock for $12/month")
+ *   lockedCopy(user)                   the honest message when the door is shut ("Your free 48 hours are over" + "Unlock for $15/month")
  *
  * The full mock is never part of the free 48 hours (as AlmiOET): it stays behind hasPaidAccess().
  */
@@ -26,8 +26,8 @@ const KIND_WORD: Record<TasteAiKind, string> = { WRITING: "Writing", SPEAKING: "
 
 /** The honest line for a shut door. */
 export function lockedCopy(user: TasteUser, now: number = Date.now()): { title: string; line: string; cta: string; href: string } {
-  if (isTasteOver(user, now)) return { title: TASTE_OVER_TITLE, line: "Unlock everything for $12/month. Cancel anytime.", cta: UNLOCK_LABEL, href: "/pricing" };
-  return { title: "Unlock everything", /* RR-397: an account with no free 48 hours (it subscribed or was comped before) is never offered free time it cannot get */ line: "$12/month. Cancel anytime.", cta: UNLOCK_LABEL, href: "/pricing" };
+  if (isTasteOver(user, now)) return { title: TASTE_OVER_TITLE, line: "Unlock everything for $15/month. Cancel anytime.", cta: UNLOCK_LABEL, href: "/pricing" };
+  return { title: "Unlock everything", /* RR-397: an account with no free 48 hours (it subscribed or was comped before) is never offered free time it cannot get */ line: "$15/month. Cancel anytime.", cta: UNLOCK_LABEL, href: "/pricing" };
 }
 
 /** `release` gives the free use back: a route calls it when the AI call failed after the door said ok (the learner received nothing). */
