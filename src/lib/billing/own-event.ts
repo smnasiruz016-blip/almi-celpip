@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { OLD_PRICE_IDS } from "@/lib/billing/price-ids";
 
 // All AlmiWorld products share ONE Stripe account. A correctly signed payment event can therefore belong to another product:
 // a direct Stripe endpoint sees every product's events, and a routing mistake can send one here. Such an event must never
@@ -23,7 +24,7 @@ type Shape = {
 
 const shapeOf = (event: Stripe.Event) => event.data.object as unknown as Shape;
 const ownPrices = () =>
-  [process.env.STRIPE_PRICE_ID_MONTHLY, process.env.STRIPE_PRICE_ID_YEARLY, process.env.STRIPE_PRICE_ID].map((p) => p?.trim()).filter((p): p is string => Boolean(p?.startsWith("price_")));
+  [process.env.STRIPE_PRICE_ID_MONTHLY, process.env.STRIPE_PRICE_ID_YEARLY, process.env.STRIPE_PRICE_ID, ...OLD_PRICE_IDS].map((p) => p?.trim()).filter((p): p is string => Boolean(p?.startsWith("price_")));
 
 /**
  * Whose event is it? The price decides first (it is what the customer pays for), then the product tag.

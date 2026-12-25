@@ -53,7 +53,7 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
     assert.equal(taste.isTasteOver(old, now), true);
     assert.deepEqual(taste.tasteMayUseAi({ user: old, kind: "WRITING", usedOfKind: 0, budgetOk: true, now }), { ok: false, reason: "OVER" });
     assert.equal(offer.TASTE_OVER_TITLE, "Your free 48 hours are over");
-    assert.equal(offer.UNLOCK_LABEL, "Unlock for $12/month");
+    assert.equal(offer.UNLOCK_LABEL, "Unlock for $15/month");
   });
   await t("checkout has no trial", () => {
     assert.deepEqual(offer.trialForNewCheckout(), {});

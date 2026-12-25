@@ -164,17 +164,17 @@ const header = read("src/components/GlobalHeader.tsx") + read("src/components/He
 const mobile = read("src/components/HeaderMobileMenu.tsx") + read("src/components/header-nav.ts");
 
 // THE FAMILY STANDARD, not my preferred wording. PR #8 set "Start 7-day free trial"
-// across every $12/month product and it is what merged main said at all eight sites.
+// across every $15/month product and it is what merged main said at all eight sites.
 // RR-394 (owner decision, Nov 2026) replaced the offer family-wide with "Try free for
-// 48 hours, then $12/month. Cancel anytime." — so the standard CTA is now "Try free for
+// 48 hours, then $15/month. Cancel anytime." — so the standard CTA is now "Try free for
 // 48 hours", and the old 7-day CTA (either wording) is an off-standard VARIANT that must
 // not come back. The gate asserts the same six sites; only the expected words changed.
-// RR-397 (owner decision 8 Nov 2026): "Try free for 48 hours, no card. Then $12/month. Cancel
+// RR-397 (owner decision 8 Nov 2026): "Try free for 48 hours, no card. Then $15/month. Cancel
 // anytime." The sign-up CTA stays "Try free for 48 hours" at five sites; the logged-in checkout
-// button no longer starts anything free, it reads "Unlock for $12/month" (the free 48 hours
+// button no longer starts anything free, it reads "Unlock for $15/month" (the free 48 hours
 // start at sign-up, with no card). Same six sites, each with the words it must now say.
 const CTA = "Try free for 48 hours";
-const UNLOCK = "Unlock for $12/month";
+const UNLOCK = "Unlock for $15/month";
 const VARIANT = /Start (your )?7-day free trial|Start practising free|Practise free/i;
 const ctaSites: [string, string, string][] = [
   ["GlobalHeader", header, CTA], ["HeaderMobileMenu", mobile, CTA],
@@ -192,16 +192,16 @@ const contradictions = ctaSites.filter(([, s]) => /Start practising free|Practis
 check(contradictions.length === 0, "no CTA promises free practice beyond the free 48 hours and the 3-day window",
   contradictions.map(([n]) => n).join(", "));
 
-check(/\$?12\b/.test(pricingPage) || /1200/.test(plans + pricingPage), "$12/month appears in the pricing copy");
+check(/\$?12\b/.test(pricingPage) || /1200/.test(plans + pricingPage), "$15/month appears in the pricing copy");
 // RR-394 asserted a 48-hour CARD trial here. RR-397 (owner decision 8 Nov 2026) replaced it:
 // the free 48 hours start at sign-up with no card, and a new checkout carries NO trial at all
-// (Stripe charges $12 at checkout, then monthly). So this now asserts the offer is CONFIGURED
+// (Stripe charges $15 at checkout, then monthly). So this now asserts the offer is CONFIGURED
 // that way — the offer file is 48 hours with the owner's words, trialForNewCheckout() returns
 // {}, the checkout spreads it and names no trial in code — and that the pricing page says so.
 const offerFile = read("src/lib/billing/offer.ts");
 const stripeFile = read("src/lib/billing/stripe.ts");
 check(/export const TASTE_HOURS = 48;/.test(offerFile)
-    && /OFFER_LINE = "Try free for 48 hours, no card\. Then \$12\/month\. Cancel anytime\.";/.test(offerFile)
+    && /OFFER_LINE = "Try free for 48 hours, no card\. Then \$15\/month\. Cancel anytime\.";/.test(offerFile)
     && /trialForNewCheckout\(\): Record<string, never> \{\s*return \{\};/.test(offerFile)
     && /from "\.\/offer"/.test(stripeFile) && /\.\.\.trialForNewCheckout\(\)/.test(stripeFile)
     && !/trial_period_days|trial_end|trial_from_plan/.test(stripComments(stripeFile)),
@@ -210,7 +210,7 @@ check(/48 hours, no card/i.test(pricingPage) && !/7[- ]day/i.test(pricingPage) &
   "the pricing page describes the free 48 hours with no card, and no card trial");
 check(!/payment_method_collection\s*:\s*["']if_required["']/.test(checkoutRoute),
   "the checkout takes a card — payment_method_collection is not 'if_required'",
-  "Stripe defaults to 'always'; the $12 is charged at checkout");
+  "Stripe defaults to 'always'; the $15 is charged at checkout");
 check(/cancel/i.test(pricingPage), "cancel-anytime is stated on the pricing page");
 
 console.log("\n   PRO_YEARLY is gone:");

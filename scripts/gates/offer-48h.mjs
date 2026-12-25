@@ -18,7 +18,7 @@ if (!(OFFER && STRIPE && TASTE && BUDGET)) { console.log("\nOFFER GATE FAIL"); p
 
 const offer = read(OFFER), stripe = read(STRIPE), taste = read(TASTE), budget = read(BUDGET);
 ok(/export const TASTE_HOURS = 48;/.test(offer), "the free time is 48 hours");
-ok(/OFFER_LINE = "Try free for 48 hours, no card\. Then \$12\/month\. Cancel anytime\.";/.test(offer), "the offer line is the owner's own words");
+ok(/OFFER_LINE = "Try free for 48 hours, no card\. Then \$15\/month\. Cancel anytime\.";/.test(offer), "the offer line is the owner's own words");
 ok(/trialForNewCheckout\(\): Record<string, never> \{\s*return \{\};/.test(offer), "a new checkout hands Stripe no trial");
 ok(!/trial_period_days|trialPeriodDays|trial_end|trial_from_plan/.test(stripe.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")), "the checkout code names no trial (no trial_period_days, trial_end or trial_from_plan)");
 ok(/createdAt/.test(taste) && /subscriptionStatus != null/.test(taste) && /TASTE_AI_LIMITS = \{ WRITING: 1, SPEAKING: 1 \}/.test(taste), "free 48 hours start at sign-up, once per never-subscribed account, AI 1 Writing + 1 Speaking");

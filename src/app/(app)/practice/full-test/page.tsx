@@ -53,7 +53,7 @@ export default async function FullTestPage({ searchParams }: { searchParams: Pro
         {group(skill).length === 0 ? (
           <p className="mt-3 text-sm text-almi-text-muted">No {label.toLowerCase()} is ready yet.</p>
         ) : needsPaid ? (
-          <p className="mt-3 text-sm text-almi-text"><a href="/pricing" className="font-semibold underline">Unlock for $12/month</a> to take a full test.</p>
+          <p className="mt-3 text-sm text-almi-text"><a href="/pricing" className="font-semibold underline">Unlock for $15/month</a> to take a full test.</p>
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {group(skill).map((t) => (
